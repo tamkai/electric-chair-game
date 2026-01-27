@@ -1,6 +1,7 @@
 {% extends "base-host.html" %}
 
 {% block head %}
+<link href="/static/game/css/electric-chair-theme.css" rel="stylesheet">
 <style>
 /* Override grid layout - make left panel smaller */
 @media (min-width: 768px) {
@@ -280,12 +281,114 @@ function hostApp() {
         defenseTime: 60,
         attackTime: 120,
 
+        // Sound effects
+        sounds: {
+            tick: null,
+            shock: null,
+            safe: null,
+            slot: null
+        },
+        lastPhase: null,
+
+        initSounds() {
+            const v = Date.now(); // キャッシュバスティング
+            this.sounds.tick = new Audio('/static/game/sounds/tik.mp3?v=' + v);
+            this.sounds.shock = new Audio('/static/game/sounds/shock.mp3?v=' + v);
+            this.sounds.safe = new Audio('/static/game/sounds/safe.mp3?v=' + v);
+            this.sounds.slot = new Audio('/static/game/sounds/slot.mp3?v=' + v);
+            this.sounds.tick.loop = true;
+        },
+
+        playTick() {
+            if (!this.sounds.tick) this.initSounds();
+            this.sounds.tick.currentTime = 0;
+            this.sounds.tick.play().catch(e => console.log('Tick sound blocked:', e));
+        },
+
+        stopTick() {
+            if (this.sounds.tick) {
+                this.sounds.tick.pause();
+                this.sounds.tick.currentTime = 0;
+            }
+        },
+
+        playShock() {
+            if (!this.sounds.shock) this.initSounds();
+            this.sounds.shock.currentTime = 0;
+            this.sounds.shock.play().catch(e => console.log('Shock sound blocked:', e));
+        },
+
+        stopShock() {
+            if (this.sounds.shock) {
+                this.sounds.shock.pause();
+                this.sounds.shock.currentTime = 0;
+            }
+        },
+
+        playSafe() {
+            if (!this.sounds.safe) this.initSounds();
+            this.sounds.safe.currentTime = 0;
+            this.sounds.safe.play().catch(e => console.log('Safe sound blocked:', e));
+        },
+
+        stopSafe() {
+            if (this.sounds.safe) {
+                this.sounds.safe.pause();
+                this.sounds.safe.currentTime = 0;
+            }
+        },
+
+        stopAllSounds() {
+            this.stopTick();
+            this.stopShock();
+            this.stopSafe();
+            this.stopSlot();
+        },
+
+        playSlot() {
+            if (!this.sounds.slot) this.initSounds();
+            this.sounds.slot.currentTime = 0;
+            this.sounds.slot.play().catch(e => console.log('Slot sound blocked:', e));
+        },
+
+        stopSlot() {
+            if (this.sounds.slot) {
+                this.sounds.slot.pause();
+                this.sounds.slot.currentTime = 0;
+            }
+        },
+
         onStateUpdate(data) {
+            const oldPhase = this.lastPhase;
             this.gs = data.game_state;
+            this.lastPhase = this.phase;
 
             // Start turn decide animation
             if (this.phase === 'TURN_DECIDE' && !this.turnDecideComplete && this.gs) {
                 this.startTurnDecideAnimation();
+            }
+
+            // Handle sound effects on phase change
+            if (oldPhase !== this.phase) {
+                if (this.phase === 'EXECUTE') {
+                    // EXECUTEフェーズでチクタク音開始
+                    this.playTick();
+                } else if (this.phase === 'RESULT') {
+                    // 結果表示でチクタク停止
+                    this.stopTick();
+                    // 結果に応じて効果音再生
+                    if (this.gs?.last_result === 'shock') {
+                        this.playShock();
+                    } else if (this.gs?.last_result === 'success') {
+                        this.playSafe();
+                    }
+                } else if (this.phase === 'LOBBY') {
+                    // ロビーに戻ったら全停止
+                    this.stopAllSounds();
+                } else if (this.phase === 'DEFENSE_SELECT') {
+                    // 次のラウンドに移行時は効果音停止
+                    this.stopAllSounds();
+                }
             }
 
             // Show result overlay
@@ -326,6 +429,9 @@ function hostApp() {
             this.turnDecideNames = [this.gs.player1_name, this.gs.player2_name];
             this.turnDecideIndex = 0;
 
+            // スロット音を再生
+            this.playSlot();
+
             let count = 0;
             const maxCount = 20;
 
@@ -339,6 +445,8 @@ function hostApp() {
                     // Set to actual first attacker
                     this.turnDecideIndex = this.gs.first_attacker_id === this.gs.player1_id ? 0 : 1;
                     this.turnDecideComplete = true;
+                    // スロット音を停止
+                    this.stopSlot();
                 }
             }, 150);
         },
@@ -527,8 +635,10 @@ function hostApp() {
 <!-- Lobby -->
 <template x-if="phase === 'LOBBY'">
     <div class="glass p-8 rounded-2xl text-center">
-        <div class="text-6xl mb-4">💺⚡</div>
-        <h2 class="text-2xl font-bold mb-2">電気イスゲーム</h2>
+        <picture>
+            <source srcset="/static/game/images/logo.webp" type="image/webp">
+            <img src="/static/game/images/logo.png" alt="電気イスゲーム" class="lobby-logo">
+        </picture>
         <p class="text-text-light mb-6">2人のプレイヤーが参加したらゲーム開始！</p>
 
         <!-- Timer Settings -->

@@ -10,6 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=Outfit:wght@400;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="/static/framework/css/party-box.css" rel="stylesheet">
+    <link href="/static/game/css/electric-chair-theme.css" rel="stylesheet">
 
 <style>
 /* Chair Grid */
@@ -34,10 +35,19 @@
     border: 3px solid transparent;
     cursor: pointer;
     transition: all 0.2s ease;
+    /* タップハイライト無効化 */
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    outline: none;
+    user-select: none;
 }
 
 .chair-select-btn:active {
     transform: scale(0.95);
+}
+
+.chair-select-btn:focus {
+    outline: none;
 }
 
 .chair-select-btn.removed {
@@ -238,8 +248,22 @@ function playerApp() {
         timerInterval: null,
         remainingTime: 0,
 
+        // Sound effects
+        sounds: {
+            tick: null,
+            shock: null,
+            safe: null
+        },
+
         // Init
         init() {
+            // Initialize sound effects
+            const v = Date.now(); // キャッシュバスティング
+            this.sounds.tick = new Audio('/static/game/sounds/tik.mp3?v=' + v);
+            this.sounds.shock = new Audio('/static/game/sounds/shock.mp3?v=' + v);
+            this.sounds.safe = new Audio('/static/game/sounds/safe.mp3?v=' + v);
+            this.sounds.tick.loop = true;  // チクタクはループ再生
+
             // Extract room ID from URL
             const parts = window.location.pathname.split('/');
             this.roomId = parts[parts.length - 1] || parts[parts.length - 2];
@@ -299,6 +323,13 @@ function playerApp() {
             }
 
             // Reset selection on phase change
+            // DEFENSE_SELECTまたはATTACK_SELECTに入る時に選択をリセット
+            if (oldPhase !== this.phase) {
+                if (this.phase === 'DEFENSE_SELECT' || this.phase === 'ATTACK_SELECT') {
+                    this.selectedChair = null;
+                }
+            }
+            // それ以外のフェーズでもリセット
             if (this.phase !== 'DEFENSE_SELECT' && this.phase !== 'ATTACK_SELECT') {
                 this.selectedChair = null;
             }
@@ -318,17 +349,30 @@ function playerApp() {
             // ロビーに戻ったらリセット
             if (newPhase === 'LOBBY' && oldPhase !== 'LOBBY' && this.hasJoined) {
                 this.showLobbyReset = true;
+                this.stopAllSounds();
             }
 
             if (newPhase === 'DEFENSE_SELECT' && this.isSetter) {
                 this.vibrate(300);
+                this.stopAllSounds();
             } else if (newPhase === 'ATTACK_SELECT' && this.isSitter) {
                 this.vibrate(300);
-            } else if (newPhase === 'EXECUTE' && this.isSetter) {
-                this.vibrate(300);
+                this.stopAllSounds();
+            } else if (newPhase === 'EXECUTE') {
+                // EXECUTEフェーズ（チクタク音はホスト側のみ）
+                if (this.isSetter) {
+                    this.vibrate(300);
+                }
             } else if (newPhase === 'RESULT') {
-                if (this.gs?.last_result === 'shock' && this.isSitter) {
-                    this.vibrate([100, 50, 100, 50, 100, 50, 200]);
+                // 結果に応じて効果音再生（sitterのみ）
+                if (this.isSitter) {
+                    if (this.gs?.last_result === 'shock') {
+                        this.playShock();
+                        this.vibrate([100, 50, 100, 50, 100, 50, 200]);
+                    } else if (this.gs?.last_result === 'success') {
+                        this.playSafe();
+                        this.vibrate([100, 50, 100]);
+                    }
                 } else {
                     this.vibrate([100, 50, 100]);
                 }
@@ -372,6 +416,55 @@ function playerApp() {
             if (navigator.vibrate) {
                 navigator.vibrate(pattern);
             }
+        },
+
+        // Sound effects
+        playTick() {
+            if (this.sounds.tick) {
+                this.sounds.tick.currentTime = 0;
+                this.sounds.tick.play().catch(e => console.log('Tick sound blocked:', e));
+            }
+        },
+
+        stopTick() {
+            if (this.sounds.tick) {
+                this.sounds.tick.pause();
+                this.sounds.tick.currentTime = 0;
+            }
+        },
+
+        playShock() {
+            if (this.sounds.shock) {
+                this.sounds.shock.currentTime = 0;
+                this.sounds.shock.play().catch(e => console.log('Shock sound blocked:', e));
+            }
+        },
+
+        stopShock() {
+            if (this.sounds.shock) {
+                this.sounds.shock.pause();
+                this.sounds.shock.currentTime = 0;
+            }
+        },
+
+        playSafe() {
+            if (this.sounds.safe) {
+                this.sounds.safe.currentTime = 0;
+                this.sounds.safe.play().catch(e => console.log('Safe sound blocked:', e));
+            }
+        },
+
+        stopSafe() {
+            if (this.sounds.safe) {
+                this.sounds.safe.pause();
+                this.sounds.safe.currentTime = 0;
+            }
+        },
+
+        stopAllSounds() {
+            this.stopTick();
+            this.stopShock();
+            this.stopSafe();
         },
 
         // Timer
@@ -421,12 +514,22 @@ function playerApp() {
         selectChair(number) {
             if (!this.canSelectChair(number)) return;
 
+            // ボタンのフォーカスを外す
+            if (document.activeElement) {
+                document.activeElement.blur();
+            }
+
             this.selectedChair = number;
             this.sendMessage('SELECT_CHAIR', { chair_number: number });
             this.vibrate(50);
 
             // 即座に確定して次のフェーズへ
             this.sendMessage('CONFIRM_SELECTION', {});
+
+            // 確定後に選択状態をリセット（次のフェーズで再度表示されないように）
+            setTimeout(() => {
+                this.selectedChair = null;
+            }, 100);
         },
 
         canSelectChair(number) {
@@ -442,6 +545,8 @@ function playerApp() {
         // Execute shock (仕掛ける側が押す)
         executeShock() {
             console.log('[ElectricChair] executeShock called, phase:', this.phase, 'isSetter:', this.isSetter);
+            // 電撃実行でチクタク音停止
+            this.stopTick();
             this.sendMessage('EXECUTE_SHOCK', {});
             this.vibrate([100, 50, 100]);
         },
@@ -455,6 +560,8 @@ function playerApp() {
 
         // Next round (from result screen)
         nextRound() {
+            // 次のラウンドへ進む時に効果音停止
+            this.stopAllSounds();
             this.sendMessage('NEXT_ROUND', {});
         },
 
@@ -725,12 +832,14 @@ function playerApp() {
 
         <!-- Result -->
         <template x-if="hasJoined && phase === 'RESULT' && !isGameOver">
-            <div class="w-full animate-fade-in">
-                <div class="glass p-6 rounded-2xl text-center">
+            <div class="w-full animate-fade-in"
+                 :class="{ 'player-shocked': gs?.last_result === 'shock' && isSitter }">
+                <div class="glass p-6 rounded-2xl text-center"
+                     :class="{ 'shock-result-card': gs?.last_result === 'shock' && isSitter }">
                     <div class="result-icon" x-text="gs?.last_result === 'success' ? '✨' : '⚡'"></div>
 
                     <div class="text-3xl font-bold mb-4"
-                         :class="gs?.last_result === 'success' ? 'text-green-600' : 'text-red-600'"
+                         :class="gs?.last_result === 'success' ? 'result-safe-text' : 'result-shock-text'"
                          x-text="gs?.last_result === 'success' ? 'セーフ！' : 'ビリビリ！'">
                     </div>
 

@@ -1,0 +1,772 @@
+/* Electric Chair Game - Dark & Neon Theme */
+
+:root {
+    /* Neon Colors */
+    --neon-cyan: #00f5ff;
+    --neon-pink: #ff00ff;
+    --neon-yellow: #ffff00;
+    --neon-green: #00ff88;
+    --neon-orange: #ff6600;
+    --neon-red: #ff0044;
+    --neon-purple: #aa00ff;
+
+    /* Override framework colors */
+    --color-primary: var(--neon-cyan);
+    --color-primary-dark: #00c4cc;
+    --color-secondary: var(--neon-pink);
+    --color-accent: var(--neon-yellow);
+
+    --color-success: var(--neon-green);
+    --color-warning: var(--neon-orange);
+    --color-error: var(--neon-red);
+
+    /* Dark background */
+    --color-bg-start: #0a0a1a;
+    --color-bg-end: #1a0a2a;
+
+    /* Light text on dark */
+    --color-text: #ffffff;
+    --color-text-light: rgba(255, 255, 255, 0.7);
+
+    /* Neon Shadows */
+    --shadow-neon-cyan: 0 0 10px var(--neon-cyan), 0 0 20px var(--neon-cyan), 0 0 40px rgba(0, 245, 255, 0.3);
+    --shadow-neon-pink: 0 0 10px var(--neon-pink), 0 0 20px var(--neon-pink), 0 0 40px rgba(255, 0, 255, 0.3);
+    --shadow-neon-yellow: 0 0 10px var(--neon-yellow), 0 0 20px var(--neon-yellow), 0 0 40px rgba(255, 255, 0, 0.3);
+    --shadow-neon-green: 0 0 10px var(--neon-green), 0 0 20px var(--neon-green);
+    --shadow-neon-red: 0 0 10px var(--neon-red), 0 0 20px var(--neon-red);
+}
+
+/* Dark Body */
+body {
+    background: linear-gradient(135deg, var(--color-bg-start) 0%, var(--color-bg-end) 100%);
+    background-attachment: fixed;
+    color: var(--color-text);
+    position: relative;
+}
+
+/* Subtle grid pattern overlay */
+body::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-image:
+        linear-gradient(rgba(0, 245, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 245, 255, 0.03) 1px, transparent 1px);
+    background-size: 50px 50px;
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* Glass Effect - Dark Version */
+.glass {
+    background: rgba(20, 20, 40, 0.7);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(0, 245, 255, 0.2);
+    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5), inset 0 0 20px rgba(0, 245, 255, 0.05);
+}
+
+/* Header with neon glow */
+header.glass {
+    border-bottom: 1px solid rgba(0, 245, 255, 0.3);
+    box-shadow: 0 2px 20px rgba(0, 245, 255, 0.2);
+}
+
+/* Primary Button - Cyan Neon */
+.btn-primary {
+    background: linear-gradient(135deg, rgba(0, 245, 255, 0.2) 0%, rgba(255, 0, 255, 0.2) 100%);
+    color: var(--neon-cyan);
+    border: 2px solid var(--neon-cyan);
+    border-radius: 0.75rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    box-shadow: var(--shadow-neon-cyan);
+    transition: all 0.3s ease;
+}
+
+.btn-primary:hover {
+    background: linear-gradient(135deg, rgba(0, 245, 255, 0.4) 0%, rgba(255, 0, 255, 0.4) 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 0 20px var(--neon-cyan), 0 0 40px var(--neon-cyan), 0 0 60px rgba(0, 245, 255, 0.5);
+}
+
+.btn-primary:active {
+    transform: scale(0.98);
+}
+
+/* Secondary Button */
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: rgba(255, 255, 255, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 0.75rem;
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: var(--neon-cyan);
+    color: var(--neon-cyan);
+}
+
+/* Input Fields */
+input[type="text"],
+textarea {
+    background: rgba(0, 0, 0, 0.5);
+    border: 2px solid rgba(0, 245, 255, 0.3);
+    border-radius: 0.75rem;
+    color: white;
+}
+
+input[type="text"]:focus,
+textarea:focus {
+    border-color: var(--neon-cyan);
+    box-shadow: 0 0 10px rgba(0, 245, 255, 0.3);
+}
+
+input[type="text"]::placeholder {
+    color: rgba(255, 255, 255, 0.4);
+}
+
+/* Neon Text */
+.text-primary {
+    color: var(--neon-cyan) !important;
+    text-shadow: 0 0 10px rgba(0, 245, 255, 0.5);
+}
+
+.text-secondary {
+    color: var(--neon-pink) !important;
+    text-shadow: 0 0 10px rgba(255, 0, 255, 0.5);
+}
+
+/* Title with Neon Effect */
+.neon-title {
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--neon-cyan);
+    text-shadow:
+        0 0 5px var(--neon-cyan),
+        0 0 10px var(--neon-cyan),
+        0 0 20px var(--neon-cyan),
+        0 0 40px var(--neon-cyan);
+}
+
+/* Electric shock effect */
+@keyframes electric-flicker {
+    0%, 100% { opacity: 1; }
+    10% { opacity: 0.8; }
+    20% { opacity: 1; }
+    30% { opacity: 0.9; }
+    40% { opacity: 1; }
+    50% { opacity: 0.7; }
+    60% { opacity: 1; }
+    80% { opacity: 0.85; }
+}
+
+.neon-flicker {
+    animation: electric-flicker 2s infinite;
+}
+
+/* Neon border pulse */
+@keyframes neon-pulse {
+    0%, 100% {
+        box-shadow: 0 0 5px var(--neon-cyan), 0 0 10px var(--neon-cyan);
+    }
+    50% {
+        box-shadow: 0 0 10px var(--neon-cyan), 0 0 20px var(--neon-cyan), 0 0 30px var(--neon-cyan);
+    }
+}
+
+.neon-pulse {
+    animation: neon-pulse 2s ease-in-out infinite;
+}
+
+/* Electric shock animation */
+@keyframes shock-flash {
+    0%, 100% {
+        background: rgba(255, 255, 0, 0);
+    }
+    10%, 30%, 50%, 70%, 90% {
+        background: rgba(255, 255, 0, 0.3);
+    }
+    20%, 40%, 60%, 80% {
+        background: rgba(255, 255, 0, 0);
+    }
+}
+
+.shock-animation {
+    animation: shock-flash 0.5s ease;
+}
+
+/* Chair specific styles */
+.chair-btn {
+    background: rgba(20, 20, 40, 0.8) !important;
+    border: 2px solid rgba(0, 245, 255, 0.5) !important;
+    color: var(--neon-cyan) !important;
+    text-shadow: 0 0 5px var(--neon-cyan);
+    box-shadow: 0 0 10px rgba(0, 245, 255, 0.2), inset 0 0 10px rgba(0, 245, 255, 0.1);
+}
+
+.chair-btn.removed {
+    background: rgba(30, 30, 30, 0.5) !important;
+    border-color: rgba(100, 100, 100, 0.3) !important;
+    color: rgba(100, 100, 100, 0.5) !important;
+    text-shadow: none;
+    box-shadow: none;
+}
+
+.chair-btn.trapped {
+    background: linear-gradient(135deg, rgba(255, 0, 68, 0.3) 0%, rgba(255, 102, 0, 0.3) 100%) !important;
+    border-color: var(--neon-red) !important;
+    color: var(--neon-red) !important;
+    text-shadow: 0 0 10px var(--neon-red);
+    box-shadow: var(--shadow-neon-red);
+    animation: neon-pulse-red 1s infinite;
+}
+
+@keyframes neon-pulse-red {
+    0%, 100% {
+        box-shadow: 0 0 5px var(--neon-red), 0 0 10px var(--neon-red);
+    }
+    50% {
+        box-shadow: 0 0 15px var(--neon-red), 0 0 25px var(--neon-red), 0 0 35px var(--neon-red);
+    }
+}
+
+.chair-btn.selected {
+    background: linear-gradient(135deg, rgba(0, 245, 255, 0.3) 0%, rgba(0, 255, 136, 0.3) 100%) !important;
+    border-color: var(--neon-green) !important;
+    color: var(--neon-green) !important;
+    text-shadow: 0 0 10px var(--neon-green);
+    box-shadow: var(--shadow-neon-green);
+    animation: neon-pulse-green 1s infinite;
+}
+
+@keyframes neon-pulse-green {
+    0%, 100% {
+        box-shadow: 0 0 5px var(--neon-green), 0 0 10px var(--neon-green);
+    }
+    50% {
+        box-shadow: 0 0 15px var(--neon-green), 0 0 25px var(--neon-green), 0 0 35px var(--neon-green);
+    }
+}
+
+/* 結果表示時の椅子スタイル */
+.chair-btn.success {
+    background: linear-gradient(135deg, rgba(0, 255, 136, 0.4) 0%, rgba(0, 245, 255, 0.4) 100%) !important;
+    border-color: var(--neon-green) !important;
+    color: var(--neon-green) !important;
+    text-shadow: 0 0 10px var(--neon-green);
+    box-shadow: var(--shadow-neon-green);
+    animation: neon-pulse-green 0.5s infinite;
+}
+
+.chair-btn.shock {
+    background: linear-gradient(135deg, rgba(255, 255, 0, 0.5) 0%, rgba(255, 102, 0, 0.5) 100%) !important;
+    border-color: var(--neon-yellow) !important;
+    color: #ffffff !important;
+    text-shadow: 0 0 10px var(--neon-yellow);
+    box-shadow: 0 0 20px var(--neon-yellow), 0 0 40px var(--neon-yellow);
+    animation: chair-shock-flash 0.1s linear 5;
+}
+
+@keyframes chair-shock-flash {
+    0%, 100% {
+        opacity: 1;
+        background: linear-gradient(135deg, rgba(255, 255, 0, 0.5) 0%, rgba(255, 102, 0, 0.5) 100%);
+    }
+    50% {
+        opacity: 0.5;
+        background: rgba(255, 255, 255, 0.8);
+    }
+}
+
+/* Scoreboard */
+.baseball-scoreboard {
+    background: rgba(10, 10, 20, 0.8);
+    border: 1px solid rgba(0, 245, 255, 0.3);
+}
+
+.baseball-scoreboard th {
+    background: linear-gradient(135deg, rgba(0, 245, 255, 0.2) 0%, rgba(170, 0, 255, 0.2) 100%) !important;
+    color: var(--neon-cyan) !important;
+    text-shadow: 0 0 5px var(--neon-cyan);
+    border-color: rgba(0, 245, 255, 0.2) !important;
+}
+
+.baseball-scoreboard th.total {
+    background: linear-gradient(135deg, rgba(255, 0, 255, 0.2) 0%, rgba(255, 0, 68, 0.2) 100%) !important;
+    color: var(--neon-pink) !important;
+    text-shadow: 0 0 5px var(--neon-pink);
+}
+
+.baseball-scoreboard td {
+    background: rgba(20, 20, 40, 0.5);
+    border-color: rgba(0, 245, 255, 0.1) !important;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.baseball-scoreboard td.player-name {
+    background: rgba(0, 245, 255, 0.1);
+    color: white;
+}
+
+.baseball-scoreboard td.total {
+    background: rgba(255, 0, 255, 0.1);
+    color: var(--neon-pink);
+    text-shadow: 0 0 5px var(--neon-pink);
+}
+
+.baseball-scoreboard td.current-round {
+    background: rgba(0, 245, 255, 0.2);
+    box-shadow: inset 0 0 10px rgba(0, 245, 255, 0.2);
+}
+
+.baseball-scoreboard .shock-cell {
+    color: var(--neon-yellow) !important;
+    text-shadow: 0 0 10px var(--neon-yellow);
+}
+
+/* Result Overlay */
+.result-content.result-success {
+    background: linear-gradient(135deg, rgba(0, 255, 136, 0.9) 0%, rgba(0, 245, 255, 0.9) 100%) !important;
+    border: 2px solid var(--neon-green);
+    box-shadow: var(--shadow-neon-green);
+}
+
+.result-content.result-shock {
+    background: linear-gradient(135deg, rgba(255, 255, 0, 0.9) 0%, rgba(255, 102, 0, 0.9) 100%) !important;
+    border: 2px solid var(--neon-yellow);
+    box-shadow: var(--shadow-neon-yellow);
+    animation: shock-bg-neon 0.1s linear 5;
+}
+
+@keyframes shock-bg-neon {
+    0%, 100% {
+        opacity: 1;
+        background: linear-gradient(135deg, rgba(255, 255, 0, 0.9) 0%, rgba(255, 102, 0, 0.9) 100%);
+    }
+    50% {
+        opacity: 0.7;
+        background: rgba(255, 255, 255, 0.9);
+    }
+}
+
+/* Winner name glow */
+.winner-name {
+    color: var(--neon-pink) !important;
+    text-shadow:
+        0 0 5px var(--neon-pink),
+        0 0 10px var(--neon-pink),
+        0 0 20px var(--neon-pink),
+        0 0 40px var(--neon-pink);
+    -webkit-text-fill-color: var(--neon-pink) !important;
+    background: none !important;
+}
+
+/* Turn decide animation */
+.turn-roulette {
+    color: var(--neon-cyan) !important;
+    text-shadow:
+        0 0 10px var(--neon-cyan),
+        0 0 20px var(--neon-cyan);
+    -webkit-text-fill-color: var(--neon-cyan) !important;
+    background: none !important;
+}
+
+/* Execute button - special neon effect */
+.btn-execute {
+    background: linear-gradient(135deg, rgba(255, 255, 0, 0.2) 0%, rgba(255, 102, 0, 0.2) 100%) !important;
+    border: 3px solid var(--neon-yellow) !important;
+    color: var(--neon-yellow) !important;
+    font-size: 1.5rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    text-shadow: 0 0 10px var(--neon-yellow);
+    box-shadow: var(--shadow-neon-yellow);
+    animation: execute-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes execute-pulse {
+    0%, 100% {
+        box-shadow: 0 0 10px var(--neon-yellow), 0 0 20px var(--neon-yellow);
+    }
+    50% {
+        box-shadow: 0 0 20px var(--neon-yellow), 0 0 40px var(--neon-yellow), 0 0 60px var(--neon-yellow);
+    }
+}
+
+.btn-execute:hover {
+    background: linear-gradient(135deg, rgba(255, 255, 0, 0.4) 0%, rgba(255, 102, 0, 0.4) 100%) !important;
+    transform: scale(1.02);
+}
+
+/* Role badges */
+.role-badge {
+    padding: 0.5rem 1rem;
+    border-radius: 9999px;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.role-setter {
+    background: rgba(255, 255, 0, 0.2);
+    border: 2px solid var(--neon-yellow);
+    color: var(--neon-yellow);
+    text-shadow: 0 0 5px var(--neon-yellow);
+    box-shadow: 0 0 10px rgba(255, 255, 0, 0.3);
+}
+
+.role-sitter {
+    background: rgba(0, 245, 255, 0.2);
+    border: 2px solid var(--neon-cyan);
+    color: var(--neon-cyan);
+    text-shadow: 0 0 5px var(--neon-cyan);
+    box-shadow: 0 0 10px rgba(0, 245, 255, 0.3);
+}
+
+/* Player timer */
+.player-timer {
+    font-family: 'Courier New', monospace;
+    font-size: 2rem;
+    font-weight: bold;
+    color: var(--neon-cyan);
+    text-shadow: 0 0 10px var(--neon-cyan);
+}
+
+.player-timer.warning {
+    color: var(--neon-red) !important;
+    text-shadow: 0 0 10px var(--neon-red);
+    animation: timer-warning 0.5s ease-in-out infinite;
+}
+
+@keyframes timer-warning {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+/* Chair grid for player */
+.chair-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.5rem;
+    padding: 1rem;
+}
+
+.chair-select-btn {
+    aspect-ratio: 1;
+    border-radius: 0.75rem;
+    font-size: 1.5rem;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(20, 20, 40, 0.8);
+    border: 2px solid rgba(0, 245, 255, 0.5);
+    color: var(--neon-cyan);
+    text-shadow: 0 0 5px var(--neon-cyan);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.chair-select-btn:hover:not(:disabled) {
+    background: rgba(0, 245, 255, 0.2);
+    border-color: var(--neon-cyan);
+    box-shadow: 0 0 15px rgba(0, 245, 255, 0.5);
+    transform: scale(1.05);
+}
+
+.chair-select-btn:active:not(:disabled) {
+    transform: scale(0.95);
+}
+
+.chair-select-btn:disabled {
+    background: rgba(30, 30, 30, 0.5);
+    border-color: rgba(100, 100, 100, 0.3);
+    color: rgba(100, 100, 100, 0.5);
+    text-shadow: none;
+    cursor: not-allowed;
+}
+
+.chair-select-btn.selected {
+    background: linear-gradient(135deg, rgba(0, 245, 255, 0.3) 0%, rgba(0, 255, 136, 0.3) 100%);
+    border-color: var(--neon-green);
+    color: var(--neon-green);
+    text-shadow: 0 0 10px var(--neon-green);
+    box-shadow: var(--shadow-neon-green);
+}
+
+/* Result screen */
+.result-icon {
+    font-size: 5rem;
+    margin-bottom: 1rem;
+}
+
+.result-text {
+    font-size: 2rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+}
+
+.result-success-text {
+    color: var(--neon-green);
+    text-shadow: 0 0 10px var(--neon-green);
+}
+
+.result-shock-text {
+    color: var(--neon-yellow);
+    text-shadow: 0 0 10px var(--neon-yellow);
+}
+
+.my-score {
+    font-size: 2.5rem;
+    font-weight: bold;
+    color: var(--neon-cyan);
+    text-shadow: 0 0 10px var(--neon-cyan);
+}
+
+/* Waiting dots animation */
+@keyframes waiting-dots {
+    0% { content: ''; }
+    25% { content: '.'; }
+    50% { content: '..'; }
+    75% { content: '...'; }
+    100% { content: ''; }
+}
+
+.waiting-dots::after {
+    content: '';
+    animation: waiting-dots 1.5s infinite steps(1);
+}
+
+/* Confirm modal */
+.confirm-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    backdrop-filter: blur(5px);
+}
+
+.confirm-content {
+    background: rgba(15, 15, 35, 0.98) !important;
+    border: 2px solid var(--neon-cyan);
+    border-radius: 1rem;
+    padding: 2rem;
+    text-align: center;
+    box-shadow: var(--shadow-neon-cyan);
+    max-width: 90%;
+    width: 320px;
+    color: #ffffff !important;
+}
+
+.confirm-content * {
+    color: #ffffff !important;
+}
+
+.confirm-content .text-text-light {
+    color: rgba(255, 255, 255, 0.7) !important;
+}
+
+/* 全てのモーダル・ダイアログの背景をダークに */
+[x-show] .glass,
+.modal-content,
+div[class*="bg-white"] {
+    background: rgba(20, 20, 40, 0.95) !important;
+    color: #ffffff !important;
+}
+
+/* リセット通知モーダル */
+.reset-modal {
+    background: rgba(10, 10, 30, 0.98) !important;
+    border: 2px solid var(--neon-cyan);
+    box-shadow: var(--shadow-neon-cyan);
+}
+
+.btn-ok {
+    background: linear-gradient(135deg, rgba(0, 245, 255, 0.2) 0%, rgba(255, 0, 255, 0.2) 100%);
+    color: var(--neon-cyan);
+    border: 2px solid var(--neon-cyan);
+    border-radius: 0.75rem;
+    padding: 0.75rem 1.5rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-ok:hover {
+    background: rgba(0, 245, 255, 0.3);
+}
+
+/* ====== 読みやすさ改善 ====== */
+
+/* タイマー設定エリア - より暗い背景 */
+.bg-white\/50 {
+    background: rgba(10, 10, 30, 0.8) !important;
+    border: 1px solid rgba(0, 245, 255, 0.2);
+}
+
+/* スコアボード名前セルと合計セルの改善 */
+.baseball-scoreboard td.player-name {
+    background: rgba(10, 10, 30, 0.9) !important;
+    color: #ffffff !important;
+    text-shadow: none;
+    font-weight: bold;
+}
+
+.baseball-scoreboard td.total {
+    background: rgba(30, 10, 40, 0.9) !important;
+    color: var(--neon-pink) !important;
+    text-shadow: 0 0 8px var(--neon-pink);
+    font-weight: bold;
+}
+
+/* ゲームオーバー画面の最終スコア表示 */
+.game-over-container .bg-white\/50 {
+    background: rgba(10, 10, 30, 0.9) !important;
+    border: 1px solid rgba(0, 245, 255, 0.3);
+}
+
+/* プレイヤーリストの背景 */
+.bg-white\/30 {
+    background: rgba(20, 20, 50, 0.7) !important;
+    border: 1px solid rgba(0, 245, 255, 0.15);
+}
+
+/* リセットメッセージ（ホストがゲームをリセットしました） */
+.glass h2,
+.glass p {
+    color: #ffffff;
+}
+
+/* ロビーアイコン */
+.lobby-icon {
+    filter: drop-shadow(0 0 10px rgba(0, 245, 255, 0.5));
+}
+
+/* QRコード周りの背景 */
+.qr-container {
+    background: #ffffff !important;
+    padding: 1rem;
+    border-radius: 0.75rem;
+}
+
+/* 参加者一覧のプレイヤーアバター */
+.player-avatar {
+    background: linear-gradient(135deg, var(--neon-cyan) 0%, var(--neon-pink) 100%);
+    box-shadow: 0 0 10px rgba(0, 245, 255, 0.3);
+}
+
+/* フェーズインジケーター */
+.phase-indicator {
+    background: rgba(0, 245, 255, 0.2);
+    color: var(--neon-cyan);
+    border: 1px solid var(--neon-cyan);
+}
+
+.phase-lobby {
+    background: rgba(100, 100, 100, 0.3) !important;
+    color: rgba(255, 255, 255, 0.7) !important;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.phase-active {
+    background: rgba(0, 255, 136, 0.2) !important;
+    color: var(--neon-green) !important;
+    border: 1px solid var(--neon-green);
+}
+
+/* 画像を入れる場所のためのスタイル */
+.lobby-logo {
+    width: 100%;
+    max-width: 640px;
+    height: auto;
+    margin: 0 auto 1.5rem;
+    object-fit: contain;
+    filter: drop-shadow(0 0 20px rgba(0, 245, 255, 0.5));
+}
+
+/* ====== プレイヤー結果画面の演出 ====== */
+
+/* 電撃を喰らった時の画面全体の演出 */
+.player-shocked {
+    animation: screen-shock 0.5s ease-out;
+}
+
+@keyframes screen-shock {
+    0%, 20%, 40%, 60%, 80%, 100% {
+        background: transparent;
+    }
+    10%, 30%, 50%, 70%, 90% {
+        background: rgba(255, 255, 0, 0.3);
+    }
+}
+
+/* 電撃結果カード */
+.shock-result-card {
+    background: linear-gradient(135deg, rgba(255, 255, 0, 0.3) 0%, rgba(255, 102, 0, 0.3) 100%) !important;
+    border: 3px solid var(--neon-yellow) !important;
+    box-shadow:
+        0 0 20px var(--neon-yellow),
+        0 0 40px var(--neon-yellow),
+        inset 0 0 30px rgba(255, 255, 0, 0.2) !important;
+    animation: shock-card-pulse 0.3s ease-in-out 3;
+}
+
+@keyframes shock-card-pulse {
+    0%, 100% {
+        transform: scale(1);
+        box-shadow:
+            0 0 20px var(--neon-yellow),
+            0 0 40px var(--neon-yellow);
+    }
+    50% {
+        transform: scale(1.02);
+        box-shadow:
+            0 0 30px var(--neon-yellow),
+            0 0 60px var(--neon-yellow),
+            0 0 80px rgba(255, 255, 0, 0.5);
+    }
+}
+
+/* 結果テキスト - セーフ */
+.result-safe-text {
+    color: var(--neon-green) !important;
+    text-shadow:
+        0 0 10px var(--neon-green),
+        0 0 20px var(--neon-green);
+}
+
+/* 結果テキスト - 電撃 */
+.result-shock-text {
+    color: var(--neon-yellow) !important;
+    text-shadow:
+        0 0 10px var(--neon-yellow),
+        0 0 20px var(--neon-yellow),
+        0 0 30px var(--neon-yellow);
+    animation: shock-text-flicker 0.15s linear 5;
+}
+
+@keyframes shock-text-flicker {
+    0%, 100% {
+        opacity: 1;
+        color: var(--neon-yellow);
+    }
+    50% {
+        opacity: 0.7;
+        color: #ffffff;
+    }
+}
