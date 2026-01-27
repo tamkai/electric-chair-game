@@ -264,10 +264,20 @@ function hostApp() {
 
         // Override init to fix joinUrl for production
         init() {
-            base.init.call(this);
-            // Use actual hostname instead of local IP for production
-            const port = window.location.port ? ':' + window.location.port : '';
+            // Prevent double initialization
+            if (this._initialized) return;
+            this._initialized = true;
+
+            // Extract room ID from URL
+            const parts = window.location.pathname.split('/');
+            this.roomId = parts[parts.length - 1] || parts[parts.length - 2];
+
+            // Use actual hostname (not internal IP) for join URL
             this.joinUrl = `${window.location.protocol}//${window.location.host}/play/${this.roomId}`;
+
+            console.log('[ElectricChair] Host init:', this.roomId, 'joinUrl:', this.joinUrl);
+
+            this.connectWebSocket();
             this.generateQRCode();
         },
 
