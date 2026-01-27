@@ -258,8 +258,18 @@
 
 <script>
 function hostApp() {
+    const base = baseHostApp();
     return {
-        ...baseHostApp(),
+        ...base,
+
+        // Override init to fix joinUrl for production
+        init() {
+            base.init.call(this);
+            // Use actual hostname instead of local IP for production
+            const port = window.location.port ? ':' + window.location.port : '';
+            this.joinUrl = `${window.location.protocol}//${window.location.host}/play/${this.roomId}`;
+            this.generateQRCode();
+        },
 
         // Game state
         gs: null,
