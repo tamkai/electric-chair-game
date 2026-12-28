@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>電気椅子ゲーム</title>
+    <meta name="claude:search" content="CPUとひとりで対戦する3Dの電気椅子ゲーム。12脚のイスのどれか1脚に電流が仕掛けられ、避けて座ると番号が得点になる心理戦。紺色の夜の舞台にネオンのイスとキャラクターが並ぶ、three.js製のブラウザゲーム。">
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+    <link href="css/game.css" rel="stylesheet">
+</head>
+<body class="player">
+    <div class="offline" id="offline" hidden></div>
+    <div class="hud" id="hud"></div>
+    <div class="stage" id="stage"><div class="timer" id="timer" hidden></div></div>
+    <main class="panel" id="panel" aria-live="polite"><h1>舞台を準備しています…</h1></main>
+
+    <script type="module">
+        import { startPlayer } from './js/player.js';
+        import { LocalGame } from './js/local-game.js';
+        startPlayer({ me: 'P-you', solo: true, connect: (handlers) => new LocalGame(handlers) });
+    </script>
+</body>
+</html>
