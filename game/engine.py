@@ -49,7 +49,7 @@ class ElectricChairEngine(BaseGameEngine):
 
     def setup(self, room: Room) -> None:
         """Initialize game state."""
-        players = list(room.players.values())
+        players = list(room.get_active_players().values())
         if len(players) < 2:
             return
 
@@ -233,6 +233,12 @@ class ElectricChairEngine(BaseGameEngine):
 
     def _handle_timeout(self, room: Room, state: ElectricChairState) -> bool:
         """Handle timer timeout - select random chair."""
+        # どの画面からも届くので、本当に時間切れかはサーバーの時計で確かめる
+        if state.timer_started_at is None:
+            return False
+        if time.time() - state.timer_started_at < state.current_timer_duration:
+            return False
+
         available = state.get_available_chair_numbers()
         if not available:
             return False
@@ -383,6 +389,9 @@ class ElectricChairEngine(BaseGameEngine):
             gs["viewer_role"] = "attacker"
         elif viewer_id == state.defender_id:
             gs["viewer_role"] = "defender"
+
+        # 端末の時計がずれていても残り時間を合わせるための基準
+        gs["server_now"] = time.time()
 
         gs["viewer_is_player1"] = (viewer_id == state.player1_id)
 

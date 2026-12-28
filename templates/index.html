@@ -2,45 +2,28 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{{ title }}</title>
     <link rel="icon" href="data:,">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=Outfit:wght@400;700&display=swap" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="/static/framework/css/party-box.css" rel="stylesheet">
-    <link href="/static/game/css/electric-chair-theme.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+    <link href="/static/game/css/game.css" rel="stylesheet">
 </head>
-<body class="min-h-screen flex items-center justify-center p-4">
-    <div class="glass p-8 rounded-3xl max-w-2xl w-full text-center animate-fade-in">
-        <!-- ロゴ画像 -->
-        <picture>
-            <source srcset="/static/game/images/logo.webp" type="image/webp">
-            <img src="/static/game/images/logo.png" alt="電気イスゲーム" class="lobby-logo">
-        </picture>
-        <p class="text-text-light mb-8">ホストとしてゲームを開始</p>
-
-        <div class="space-y-4">
-            <button
-                onclick="startAsHost()"
-                class="btn-primary w-full py-4 text-xl"
-            >
-                ゲームを作成
-            </button>
-
-            <div class="text-sm text-text-light">
-                <p>ボタンを押すとホスト画面が開きます。</p>
-                <p>参加者はQRコードから参加できます。</p>
-            </div>
-        </div>
-    </div>
-
+<body class="entry">
+    <div class="art" role="img" aria-label="電気椅子ゲーム。ネオンの椅子に座り、頭を抱えるキャラクター"></div>
+    <main>
+        <h1>電気椅子ゲーム</h1>
+        <p>この画面をみんなで見ながら、2人がスマホで対戦します。</p>
+        <button type="button" class="btn btn-main" id="create">部屋をつくる</button>
+        <a href="/static/game/solo.html">ひとりで試す（CPU対戦）</a>
+    </main>
     <script>
-        function startAsHost() {
-            const roomId = Math.random().toString(36).substr(2, 6).toUpperCase();
-            window.location.href = '/host/' + roomId;
-        }
+        document.getElementById('create').addEventListener('click', () => {
+            const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 読み間違えやすい文字は使わない
+            const id = Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => letters[n % letters.length]).join('');
+            location.href = '/host/' + id;
+        });
     </script>
 </body>
 </html>
