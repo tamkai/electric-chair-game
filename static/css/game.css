@@ -83,6 +83,8 @@ button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-c
 .pad button { min-height: 52px; border: 2px solid var(--line); border-radius: 12px; background: var(--night); font: 400 20px var(--display); }
 .pad button:disabled { opacity: .25; }
 .pad [aria-pressed=true] { background: var(--cyan); color: #08101c; }
+.panel .qr { background: #fff; border-radius: 14px; padding: 4px; width: min(200px, 26dvh); margin: 4px auto 0; }
+.qr svg { display: block; width: 100%; height: auto; }
 .no-3d.player { grid-template-rows: auto 60px minmax(0, 1fr); }
 .no-3d .panel { overflow-y: auto; }
 @media (orientation: landscape) and (max-height: 520px) {
@@ -148,8 +150,15 @@ button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-c
 .entry .art::after { content: ""; position: absolute; inset: 60% 0 0; background: linear-gradient(transparent, var(--night)); }
 .entry main { padding: 8px 20px calc(28px + env(safe-area-inset-bottom, 0px)); display: grid; justify-items: center; gap: 14px; text-align: center; }
 .entry main p { color: var(--soft); max-width: 34em; }
-.entry .btn { min-width: min(340px, 100%); }
+.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; width: min(680px, 100%); }
+.modes .btn { padding: 16px; font-size: 20px; }
+.modes small { display: block; margin-top: 5px; font-size: 14px; font-weight: 700; }
+.btn-show { background: var(--pink); }
+@media (min-width: 700px) { .modes [data-open="/host/"] { order: -1; } } /* 広い画面では親機を先に */
 .entry a { color: var(--ink); padding: 10px; text-underline-offset: 4px; }
 .entry h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-@media (max-width: 700px) { .entry .art { background-size: auto 62%; background-position: 50% 20%; background-size: 118% auto; } }
+@media (max-width: 700px) {
+  .entry .art { align-self: center; aspect-ratio: 1.35; background-position: 50% 0; background-size: 122% auto; mask-image: linear-gradient(#000 62%, transparent 88%); }
+  .entry .art::after { content: none; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

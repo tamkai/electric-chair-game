@@ -76,6 +76,7 @@ class ElectricChairEngine(BaseGameEngine):
         state.defender_id = state.get_opponent_id(first_attacker)
 
         room.game_state = state
+        self._set_ready(room, [])
         room.phase = GamePhase.TURN_DECIDE
 
     def process_message(
@@ -86,6 +87,9 @@ class ElectricChairEngine(BaseGameEngine):
         payload: dict
     ) -> bool:
         """Handle game-specific messages."""
+        if msg_type == "READY":
+            return self._handle_ready(room, client_id)
+
         state: ElectricChairState = room.game_state
 
         if state is None:
@@ -117,6 +121,39 @@ class ElectricChairEngine(BaseGameEngine):
             return self._handle_timeout(room, state)
 
         return False
+
+    def on_player_join(self, room: Room, player_id: str, name: str) -> bool:
+        """2人そろった部屋や対戦中の部屋には、あとから加われない（観戦になる）。"""
+        if player_id not in room.players:
+            if room.game_state is not None or room.get_player_count() >= self.max_players:
+                return False
+        return super().on_player_join(room, player_id, name)
+
+    def on_player_leave(self, room: Room, player_id: str) -> bool:
+        """親機が閉じられたら、スマホ2台だけの遊び方に戻す。"""
+        if room.host_client_id == player_id:
+            room.host_client_id = None
+        self._set_ready(room, [p for p in room.get_config("ready", []) if p != player_id])
+        return super().on_player_leave(room, player_id)
+
+    @staticmethod
+    def _set_ready(room: Room, player_ids: list) -> None:
+        room.set_config("ready", player_ids)
+
+    def _handle_ready(self, room: Room, client_id: str) -> bool:
+        """親機なしの開始と再戦。2人とも準備OKを押したら始まる。"""
+        if room.host_client_id or room.phase not in (GamePhase.LOBBY, GamePhase.GAME_OVER):
+            return False
+        players = room.get_active_players()
+        if client_id not in players:
+            return False
+        ready = [p for p in room.get_config("ready", []) if p in players]
+        if client_id not in ready:
+            ready.append(client_id)
+        self._set_ready(room, ready)
+        if len(ready) == len(players) and self.can_start(room)[0]:
+            self.setup(room)
+        return True
 
     def _start_round(self, room: Room, state: ElectricChairState) -> bool:
         """Start a new round after turn decide animation."""
@@ -368,7 +405,6 @@ class ElectricChairEngine(BaseGameEngine):
     def get_filtered_view(self, room: Room, viewer_id: str) -> dict:
         """Filter state based on viewer role."""
         data = room.get_view(viewer_id)
-        is_host = viewer_id.startswith("HOST")
         state: ElectricChairState = room.game_state
 
         if state is None:
@@ -378,9 +414,9 @@ class ElectricChairEngine(BaseGameEngine):
         if not gs:
             return data
 
-        # During defense/attack selection/execute, hide trapped_chair from attacker
+        # 結果が出るまで、仕掛けた場所は本人にしか送らない（親機や観戦者にも送らない）
         if room.phase in [GamePhase.DEFENSE_SELECT, GamePhase.ATTACK_SELECT, GamePhase.EXECUTE]:
-            if not is_host and viewer_id == state.attacker_id:
+            if viewer_id != state.defender_id:
                 gs["trapped_chair"] = None
 
         # Add convenience fields
@@ -400,6 +436,7 @@ class ElectricChairEngine(BaseGameEngine):
     def reset_game(self, room: Room) -> None:
         """Reset game to lobby."""
         room.game_state = None
+        self._set_ready(room, [])
         room.phase = GamePhase.LOBBY
         for player in room.players.values():
             player.score = 0

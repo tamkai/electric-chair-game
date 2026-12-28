@@ -19,10 +19,15 @@
     <script type="module">
         import { startPlayer } from '/static/game/js/player.js';
         import { RoomConnection } from '/static/game/js/connection.js';
+        import qrcode from '/static/game/js/vendor/qrcode.js';
         const KEY = 'party_box_client_id';
         const me = localStorage.getItem(KEY) || 'P-' + crypto.getRandomValues(new Uint32Array(2)).join('');
         localStorage.setItem(KEY, me);
-        startPlayer({ me, connect: (handlers) => new RoomConnection({{ room_id | tojson }}, me, handlers) });
+        const url = location.origin + location.pathname;
+        const qr = qrcode(0, 'M');
+        qr.addData(url);
+        qr.make();
+        startPlayer({ me, invite: { url, qr: qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true }) }, connect: (handlers) => new RoomConnection({{ room_id | tojson }}, me, handlers) });
     </script>
 </body>
 </html>

@@ -841,7 +841,8 @@ export class Stage {
 
     for (const c of this.chairs.values()) {
       c.size = damp(c.size, c.gone ? 0 : 1, 6, dt);
-      c.group.visible = c.size > 0.02;
+      // 勝者を正面から映すとき、手前のイスは邪魔になるので隠す
+      c.group.visible = c.size > 0.02 && !(this.shot === 'winner' && c.n >= 5 && c.n <= 7);
       c.body.scale.setScalar(Math.max(0.001, c.scale * c.size));
       c.mirror.scale.copy(c.body.scale);
       c.mirror.scale.y *= -1;

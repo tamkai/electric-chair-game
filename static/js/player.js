@@ -8,9 +8,10 @@ const recall = () => { try { return localStorage.getItem('party_box_player_name'
 const remember = (name) => { try { localStorage.setItem('party_box_player_name', name); } catch { /* 保存できなくても遊べる */ } };
 
 /**
- * @param {{ connect: (handlers) => {send: Function}, me: string, solo?: boolean }} options
+ * @param {{ connect: (handlers) => {send: Function}, me: string, solo?: boolean, invite?: {url: string, qr: string} }} options
+ *   invite: 親機なしのとき、相手を呼ぶために見せるアドレスとQRコード（SVG）
  */
-export function startPlayer({ connect, me, solo = false }) {
+export function startPlayer({ connect, me, solo = false, invite = null }) {
   const $ = (id) => document.getElementById(id);
   const panel = $('panel'), hud = $('hud'), stageEl = $('stage');
   let state = null;
@@ -19,6 +20,7 @@ export function startPlayer({ connect, me, solo = false }) {
   let reveal = 'done';     // 'wait' → 'outcome' → 'done'
   let decided = false;     // 先攻の発表が終わったか
   let joining = false;
+  let copied = false;
   let lastPhase = null;
 
   const sounds = new Sounds();
@@ -33,7 +35,7 @@ export function startPlayer({ connect, me, solo = false }) {
       const shocked = state.game_state.last_result === 'shock';
       const mine = role() === 'attacker';
       sounds.stop('tick');
-      if (solo || mine) sounds.play(shocked ? 'shock' : 'safe');
+      if (solo || mine || duo()) sounds.play(shocked ? 'shock' : 'safe');
       vibrate(shocked && mine ? [200, 60, 200, 60, 400] : 80);
     }
     draw();
@@ -53,6 +55,8 @@ export function startPlayer({ connect, me, solo = false }) {
     },
   });
 
+  const duo = () => !solo && !state.host_client_id; // 親機なし。スマホだけで進める
+  const online = () => Object.values(state.players).filter((p) => p.is_connected);
   const role = () => state?.game_state?.viewer_role ?? null;
 
   function onEnter() {
@@ -64,10 +68,11 @@ export function startPlayer({ connect, me, solo = false }) {
     else if (state.phase !== 'RESULT' || !shown) shown = scoresOf(gs);
     if (state.phase === 'TURN_DECIDE') {
       decided = false;
-      if (solo) sounds.play('slot');
+      if (solo || duo()) sounds.play('slot');
+      if (duo()) setTimeout(() => { if (state.phase === 'TURN_DECIDE') net.send('START_ROUND'); }, 5000);
       setTimeout(() => { decided = true; sounds.stop('slot'); draw(); }, 2000);
     }
-    if (state.phase === 'EXECUTE' && solo) sounds.play('tick', { loop: true });
+    if (state.phase === 'EXECUTE' && (solo || (duo() && role() === 'attacker'))) sounds.play('tick', { loop: true });
     if (myTurn()) vibrate(120);
   }
 
@@ -87,12 +92,12 @@ export function startPlayer({ connect, me, solo = false }) {
   function draw() {
     if (!state) return;
     const gs = state.game_state;
-    const inGame = !!gs && state.phase !== 'LOBBY' && role() !== null;
+    const inGame = !!gs && state.phase !== 'LOBBY';
     render(hud, inGame && shown ? shown.map((p) => plate({
       ...p, role: state.phase === 'GAME_OVER' ? '' : p.id === gs.attacker_id ? 'sitting' : 'trapping',
     })).join('') : '');
     stage?.setPickable(picking(), state.phase === 'DEFENSE_SELECT' ? '仕掛ける' : '座る');
-    render(panel, view());
+    render(panel, view() + absent());
     document.body.dataset.tone = tone();
   }
 
@@ -115,12 +120,13 @@ export function startPlayer({ connect, me, solo = false }) {
       return say('電気椅子ゲーム', '12脚のうち1脚に電流が流れています。避けて座れば、番号がそのまま得点。先に40点で勝ち、3回感電したら負けです。', button('start', 'CPUと対戦する'));
     }
     if (!state.players[me]) {
+      if (gs || online().length >= 2) return say('観戦中', gs ? 'このまま2人の対戦を見られます。' : 'この部屋は2人そろっています。始まるとここで見られます。');
       const saved = esc(recall() || '');
       return `<form id="join"><label for="name">あなたの名前</label>
         <input id="name" name="name" maxlength="10" autocomplete="nickname" value="${saved}" placeholder="例：カイ" required>
         <button class="btn btn-main" ${joining ? 'disabled' : ''}>${joining ? '参加しています…' : '参加する'}</button></form>`;
     }
-    if (state.phase === 'LOBBY') return say('参加できました', '大きい画面で「ゲームを始める」を押すと始まります。');
+    if (state.phase === 'LOBBY') return duo() ? duoLobby() : say('参加できました', '大きい画面で「ゲームを始める」を押すと始まります。');
     if (!gs || role() === null) return say('いま対戦中です', '次のゲームが始まるまでお待ちください。');
 
     const foe = esc(gs.viewer_role === 'attacker' ? nameOf(gs.defender_id) : nameOf(gs.attacker_id));
@@ -155,10 +161,42 @@ export function startPlayer({ connect, me, solo = false }) {
       }
       case 'GAME_OVER': {
         const won = gs.winner_id === me;
-        return say(won ? 'あなたの勝ち！' : `${foeName()}の勝ち`, esc(reason(gs)), solo ? button('start', 'もう一度') : '<p>大きい画面からもう一度遊べます。</p>');
+        return say(won ? 'あなたの勝ち！' : `${foeName()}の勝ち`, esc(reason(gs)), solo ? button('start', 'もう一度') : duo() ? readyButton('もう一度') : '<p>大きい画面からもう一度遊べます。</p>');
       }
     }
     return '';
+  }
+
+  function duoLobby() {
+    const foe = online().find((p) => p.player_id !== me);
+    if (foe) return say(`${esc(foe.name)}と対戦`, 'スマホの画面は、おたがいに見せないように。', readyButton('準備OK'));
+    const canSend = navigator.share || navigator.clipboard;
+    return say('相手を呼ぶ', '相手のスマホで読み取ってもらってください。',
+      `<div class="qr" role="img" aria-label="参加用のQRコード">${invite.qr}</div>${canSend ? button('invite', copied ? 'リンクをコピーしました' : 'リンクを送る', 'sub') : ''}`);
+  }
+
+  function readyButton(label) {
+    const ready = state.config.ready ?? [];
+    if (ready.includes(me)) return button('ready', '相手を待っています…', 'main', true);
+    return (ready.length ? '<p><strong>相手は準備できています</strong></p>' : '') + button('ready', label);
+  }
+
+  /** 対戦中に相手の接続が切れたときの案内。 */
+  function absent() {
+    const gs = state.game_state;
+    if (solo || !gs || role() === null) return '';
+    const foe = state.players[me === gs.player1_id ? gs.player2_id : gs.player1_id];
+    if (!foe || foe.is_connected) return '';
+    return `<p><strong>${esc(foe.name)}の接続が切れています。</strong>戻ると続きから遊べます。</p>${duo() ? button('quit', 'やめて最初に戻る', 'sub') : ''}`;
+  }
+
+  async function sendInvite() {
+    try {
+      if (navigator.share) return await navigator.share({ title: '電気椅子ゲーム', text: '電気椅子ゲームで対戦しよう', url: invite.url });
+      await navigator.clipboard.writeText(invite.url);
+      copied = true;
+      draw();
+    } catch { /* 共有をやめただけなら何もしない */ }
   }
 
   const nameOf = (id) => (id === state.game_state.player1_id ? state.game_state.player1_name : state.game_state.player2_name);
@@ -178,7 +216,8 @@ export function startPlayer({ connect, me, solo = false }) {
     if (!b || b.disabled) return;
     const act = b.dataset.action;
     if (act === 'chair') return choose(Number(b.dataset.n));
-    const message = { start: 'START_GAME', confirm: 'CONFIRM_SELECTION', execute: 'EXECUTE_SHOCK', change: 'CHANGE_SEAT', next: 'NEXT_ROUND' }[act];
+    if (act === 'invite') return sendInvite();
+    const message = { start: 'START_GAME', confirm: 'CONFIRM_SELECTION', execute: 'EXECUTE_SHOCK', change: 'CHANGE_SEAT', next: 'NEXT_ROUND', ready: 'READY', quit: 'RESET_GAME' }[act];
     if (net.send(message)) vibrate(act === 'execute' ? 150 : 40);
   });
 }

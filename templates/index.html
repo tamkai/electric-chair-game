@@ -14,16 +14,18 @@
     <div class="art" role="img" aria-label="電気椅子ゲーム。ネオンの椅子に座り、頭を抱えるキャラクター"></div>
     <main>
         <h1>電気椅子ゲーム</h1>
-        <p>この画面をみんなで見ながら、2人がスマホで対戦します。</p>
-        <button type="button" class="btn btn-main" id="create">部屋をつくる</button>
+        <div class="modes">
+            <button type="button" class="btn btn-main" data-open="/play/">スマホ2台で遊ぶ<small>相手がいれば、すぐ対戦</small></button>
+            <button type="button" class="btn btn-show" data-open="/host/">大きい画面で遊ぶ<small>iPadやPCに映して、観客も一緒に</small></button>
+        </div>
         <a href="/static/game/solo.html">ひとりで試す（CPU対戦）</a>
     </main>
     <script>
-        document.getElementById('create').addEventListener('click', () => {
+        document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => {
             const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 読み間違えやすい文字は使わない
             const id = Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => letters[n % letters.length]).join('');
-            location.href = '/host/' + id;
-        });
+            location.href = b.dataset.open + id;
+        }));
     </script>
 </body>
 </html>
