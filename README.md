@@ -67,6 +67,26 @@
 | `host.js` / `player.js` / `solo.js` | 親機 / スマホ / ひとり用の画面 |
 | `sound.js` | 効果音。音のファイルは使わず合成する |
 
+## シンパシー（多数決ゲーム）
+
+みんなと同じ答えを書けたら得点になる、3つ目のゲームです。3〜30人で、親機（iPadやPC）を囲んで遊びます。以前の [sympathy-game](https://github.com/tamkai/sympathy-game) の「Sympathy」を作り直したものです。3Dは使いません。
+
+- お題に、みんなが書きそうな答えをスマホで書く。いちばん多い答えの人に1点（同数で並んだら、どちらにも1点）
+- 1人だけの答えの人は爆弾を持たされる。次にほかの人が1人だけになるまで、持っている間は勝てない
+- 爆弾を持たずに8点（5点にも変えられる）で勝ち
+- スピードスター：多数派でいちばん早い人にもう1点。シャッフル：1人1回、全員の答えを混ぜられる。どちらも切れる
+- 表記の揺れ（リンゴ／りんご）は自動でまとまる。意味が同じ答え（水／お水）は、親機でカードを重ねる
+
+`npm run dev` のあと `http://localhost:8787/sympathy/` を開きます。公開先は `games.metacreative.space/sympathy` です。
+
+| ファイル（`sympathy/js/`） | 役割 |
+|---|---|
+| `game.js` | ルール。Cloudflare の部屋（`cloudflare/sympathy-room.js`）と、ひとり用の両方が使う |
+| `questions.js` | お題と、CPUが答えに使う候補。お題を足すときはここだけ |
+| `host.js` / `player.js` | 親機 / スマホの画面 |
+| `local-room.js` | ひとり用（`solo.html`）の部屋。通信しない |
+| `faces.js` / `sound.js` / `timing.js` | 顔と爆弾の絵 / 効果音 / 発表の順番 |
+
 ## テスト
 
     pip install pytest
