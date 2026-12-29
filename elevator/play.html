@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>欲ばりエレベーター</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+    <link href="../elevator/css/elevator.css" rel="stylesheet">
+</head>
+<body class="player">
+    <div class="offline" id="offline" role="status" hidden>接続が切れました。つなぎ直しています…</div>
+    <div class="stage" id="stage"><div class="hud" id="hud"></div><div class="timer" id="timer" hidden></div></div>
+    <main class="panel" id="panel" aria-live="polite"><h1>つないでいます…</h1></main>
+
+    <script type="module">
+        import { startPlayer } from '../elevator/js/player.js';
+        const KEY = 'party_box_client_id';
+        let me;
+        try { me = localStorage.getItem(KEY); } catch { /* 保存できなくても遊べる */ }
+        me ||= 'P-' + crypto.getRandomValues(new Uint32Array(2)).join('');
+        try { localStorage.setItem(KEY, me); } catch { /* 同上 */ }
+        startPlayer({ roomId: location.pathname.split('/').pop(), me });
+    </script>
+</body>
+</html>

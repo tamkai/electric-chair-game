@@ -1,55 +1,11 @@
-/** Cloudflare と同じ実行環境（wrangler dev）を手元で動かし、ブラウザと同じ形でつなぐ。 */
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { setTimeout as sleep } from 'node:timers/promises';
+import { devServer } from './server.js';
 
-const PORT = 8799;
-const HOST = `localhost:${PORT}/denki-isu`;
-let server, saved;
-
-async function boot() {
-  server = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--persist-to', saved], { stdio: 'ignore', detached: true });
-  for (let i = 0; i < 120; i++) {
-    if (await fetch(`http://${HOST}/`).then((r) => r.ok, () => false)) return;
-    await sleep(500);
-  }
-  throw new Error('wrangler dev が起動しませんでした');
-}
-
-async function shutdown() {
-  const gone = new Promise((done) => server.once('exit', done));
-  process.kill(-server.pid, 'SIGTERM');
-  await gone;
-}
-
-before(async () => { saved = await mkdtemp(join(tmpdir(), 'denki-')); await boot(); });
-after(async () => { await shutdown(); await rm(saved, { recursive: true, force: true }); });
-
-/** 画面1つ分の接続。 */
-async function open(room, id) {
-  const ws = new WebSocket(`ws://${HOST}/ws/${room}/${id}`);
-  const client = {
-    id,
-    state: null,
-    send: (type, data = {}) => ws.send(JSON.stringify({ type, data })),
-    raw: (text) => ws.send(text),
-    close: () => ws.close(),
-    async until(condition) {
-      for (let i = 0; i < 200; i++) {
-        if (client.state && condition(client.state)) return client.state;
-        await sleep(25);
-      }
-      assert.fail(`期待した状態が届きませんでした。最後の状態: ${JSON.stringify(client.state)}`);
-    },
-  };
-  ws.onmessage = (event) => { client.state = JSON.parse(event.data).data; };
-  await client.until(() => true);
-  return client;
-}
+const server = devServer(8799, 'denki-isu');
+const { open } = server;
+before(() => server.boot());
+after(async () => { await server.shutdown(); await server.clean(); });
 
 const join2 = async (room) => {
   const phones = [await open(room, 'P-1'), await open(room, 'P-2')];
@@ -126,8 +82,8 @@ test('サーバーが入れ替わっても、つなぎ直せば続きから遊�
   await phones[0].until(phase('TURN_DECIDE'));
   phones[0].send('START_ROUND');
   await phones[1].until(phase('DEFENSE_SELECT'));
-  await shutdown();
-  await boot();
+  await server.shutdown();
+  await server.boot();
   const back = await open('KEEP', 'P-1');
   assert.equal(back.state.phase, 'DEFENSE_SELECT');
   assert.equal(back.state.players['P-1'].is_connected, true);

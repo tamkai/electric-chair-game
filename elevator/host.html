@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>欲ばりエレベーター（みんなで見る画面）</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+    <link href="../elevator/css/elevator.css" rel="stylesheet">
+</head>
+<body class="host" data-phase="LOBBY">
+    <div class="offline" id="offline" role="status" hidden>接続が切れました。つなぎ直しています…</div>
+    <div class="stage" id="stage"></div>
+
+    <div id="lobby">
+        <h1 class="logo"><span>欲ばり</span>エレベーター</h1>
+        <section class="join">
+            <h2>スマホで読み取って参加</h2>
+            <div id="qr" role="img" aria-label="参加用のQRコード"></div>
+            <p id="join-url"></p>
+            <ul id="players"></ul>
+            <div class="cpu"><span>CPU</span><button type="button" id="cpu-less" aria-label="CPUを減らす">−</button><button type="button" id="cpu-more" aria-label="CPUを増やす">＋</button></div>
+            <button type="button" class="btn btn-main" id="start" disabled>あと3人</button>
+        </section>
+        <p class="rule">金塊をこっそり持ち込もう。<br>合計が重すぎると、<strong>多い人から落ちる</strong>！<br>いちばん多く持って生き残れば、得点2倍。</p>
+    </div>
+
+    <div id="game" hidden>
+        <div id="floor"></div>
+        <div class="top"><div id="caption" aria-live="polite"></div><div id="meter" hidden></div></div>
+        <div class="timer" id="timer" hidden></div>
+        <ol id="board"></ol>
+        <button type="button" class="btn btn-main" id="next" hidden></button>
+        <button type="button" id="quit">最初に戻る</button>
+    </div>
+
+    <script type="module">
+        import { startHost } from '../elevator/js/host.js';
+        startHost({ roomId: location.pathname.split('/').pop() });
+    </script>
+</body>
+</html>

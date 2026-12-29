@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>欲ばりエレベーター</title>
+    <meta name="claude:search" content="CPUとひとりで試せる3Dパーティーゲーム「欲ばりエレベーター」。8種類のキャラクターから1人を選び、金塊を何本持ち込むかをこっそり決める。合計が重すぎるとワイヤーが切れ、多い人から落ちる心理戦。赤と金のエレベーターが緑のタイルの昇降路を上がる、three.js製のブラウザゲーム。">
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+    <link href="css/elevator.css" rel="stylesheet">
+</head>
+<body class="solo" data-phase="LOBBY">
+    <div class="stage" id="stage">
+        <h1 class="logo"><span>欲ばり</span>エレベーター</h1>
+        <div id="floor"></div>
+        <div class="top"><div id="caption" aria-live="polite"></div><div id="meter" hidden></div></div>
+        <div class="timer" id="timer" hidden></div>
+    </div>
+    <ol id="board"></ol>
+    <main class="panel" id="panel"><h1>エレベーターを呼んでいます…</h1></main>
+    <script type="module" src="js/solo.js"></script>
+</body>
+</html>
