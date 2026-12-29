@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-    <link href="/static/game/css/game.css" rel="stylesheet">
+    <link href="../static/game/css/game.css" rel="stylesheet">
 </head>
 <body class="host" data-phase="LOBBY">
     <div class="offline" id="offline" role="status" hidden>接続が切れました。つなぎ直しています…</div>
@@ -37,7 +37,7 @@
     </div>
 
     <script type="module">
-        import { startHost } from '/static/game/js/host.js';
+        import { startHost } from '../static/game/js/host.js';
         startHost({ roomId: {{ room_id | tojson }}, localIp: {{ local_ip | tojson }} });
     </script>
 </body>

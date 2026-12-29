@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-    <link href="/static/game/css/game.css" rel="stylesheet">
+    <link href="../static/game/css/game.css" rel="stylesheet">
 </head>
 <body class="player">
     <div class="offline" id="offline" role="status" hidden>接続が切れました。つなぎ直しています…</div>
@@ -17,9 +17,9 @@
     <main class="panel" id="panel" aria-live="polite"><h1>つないでいます…</h1></main>
 
     <script type="module">
-        import { startPlayer } from '/static/game/js/player.js';
-        import { RoomConnection } from '/static/game/js/connection.js';
-        import qrcode from '/static/game/js/vendor/qrcode.js';
+        import { startPlayer } from '../static/game/js/player.js';
+        import { RoomConnection } from '../static/game/js/connection.js';
+        import qrcode from '../static/game/js/vendor/qrcode.js';
         const KEY = 'party_box_client_id';
         const me = localStorage.getItem(KEY) || 'P-' + crypto.getRandomValues(new Uint32Array(2)).join('');
         localStorage.setItem(KEY, me);

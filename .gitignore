@@ -19,3 +19,9 @@ Thumbs.db
 *.log
 __pycache__/
 .pytest_cache/
+
+# Cloudflare
+node_modules/
+dist/
+.wrangler/
+.dev.vars
