@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>ハマリ文句</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Potta+One&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap" rel="stylesheet">
+    <link href="css/hamari.css" rel="stylesheet">
+</head>
+<body class="entry">
+    <main>
+        <h1 class="logo">ハマリ<span class="hole filled"><span class="card">文句</span></span></h1>
+        <p class="board" id="sample"></p>
+        <p>お題の空欄に言葉をはめて、親にいちばん気に入られたら座布団1枚。3〜10人で遊ぶ、穴うめ大喜利です。</p>
+        <button type="button" class="btn btn-main" id="open">みんなで遊ぶ<small>iPadやPCを大きい画面にして、スマホで参加</small></button>
+        <a class="btn btn-sub" href="solo.html">ひとりで試す（CPUと）</a>
+        <div class="faces" id="faces"></div>
+    </main>
+    <script type="module">
+        import { board, sitter } from './js/drawing.js';
+        import { newRoomId } from './static/framework/kit/room.js';
+        document.getElementById('faces').innerHTML = [1, 2, 0, 3, 1].map((n, i) => sitter(i + 1, n > 2 ? 'done' : 'idle', n, 3)).join('');
+        const samples = [['世界を救ったのは、まさかの＿だった', 'ぬか床'], ['魔王の弱点は＿', 'ひざの裏'], ['映画『＿』、全米が泣いた', '靴下の片方'], ['会議が3時間のびた原因は＿', '腹話術']];
+        let shown = 0;
+        const show = () => { document.getElementById('sample').innerHTML = board(...samples[shown++ % samples.length]); };
+        show();
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(show, 3200);
+        document.getElementById('open').addEventListener('click', () => { location.href = 'host/' + newRoomId(); });
+    </script>
+</body>
+</html>

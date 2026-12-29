@@ -142,6 +142,8 @@ button:disabled { cursor: default; }
   .host .rope { --size: min(calc(var(--u) * 9), 16cqw); row-gap: calc(var(--u) * 1.6); overflow: hidden auto; }
   .host .rope > li { flex: 0 0 19%; min-height: calc(var(--u) * 13); }
   [data-phase=LOBBY] .view { flex-direction: column; justify-content: center; gap: calc(var(--u) * 2); }
+  .host[data-phase=LOBBY] .rope { --size: calc(var(--u) * 7); row-gap: calc(var(--u) * .4); }
+  .host[data-phase=LOBBY] .rope > li { min-height: 0; }
   .host .logo { font-size: calc(var(--u) * 7.6); }
   .qr { width: calc(var(--u) * 16); }
 }
