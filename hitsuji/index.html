@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>ひつじのふり</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=RocknRoll+One&family=M+PLUS+Rounded+1c:wght@700;800&display=swap" rel="stylesheet">
+    <link href="css/hitsuji.css" rel="stylesheet">
+</head>
+<body class="entry">
+    <main>
+        <div class="flock" id="flock"></div>
+        <h1 class="logo">ひつじのふり</h1>
+        <p>羊のふりをしたオオカミを、話し合いで探す。ひと晩で決着する人狼ゲームです。3〜7人、1回5分くらい。</p>
+        <button type="button" class="btn btn-main" id="open">みんなで遊ぶ<small>iPadやPCを大きい画面にして、スマホで参加</small></button>
+        <a class="btn btn-sub" href="solo.html">ひとりで試す（CPUと）</a>
+    </main>
+    <script type="module">
+        import { animal } from './js/flock.js';
+        import { newRoomId } from './static/framework/kit/room.js';
+        document.getElementById('flock').innerHTML = [[1, 'awake'], [2, 'happy', 'wolf'], [3, 'awake']].map((a) => animal(...a)).join('');
+        document.getElementById('open').addEventListener('click', () => { location.href = 'host/' + newRoomId(); });
+    </script>
+</body>
+</html>

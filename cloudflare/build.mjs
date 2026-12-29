@@ -65,3 +65,10 @@ await mkdir(new URL(`_pages/${HITORICHIGAI}/`, dist), { recursive: true });
 for (const part of ['js', 'css', 'index.html', 'solo.html']) await cp(new URL(`hitorichigai/${part}`, root), new URL(`${HITORICHIGAI}/${part}`, dist), { recursive: true });
 await copyKit(fileURLToPath(new URL(HITORICHIGAI, dist)));
 for (const page of ['host', 'play']) await cp(new URL(`hitorichigai/${page}.html`, root), new URL(`_pages/${HITORICHIGAI}/${page}.html`, dist));
+
+// ひつじのふり。シンパシーと同じ置き方
+const HITSUJI = 'hitsuji';
+await mkdir(new URL(`_pages/${HITSUJI}/`, dist), { recursive: true });
+for (const part of ['js', 'css', 'index.html', 'solo.html']) await cp(new URL(`hitsuji/${part}`, root), new URL(`${HITSUJI}/${part}`, dist), { recursive: true });
+await copyKit(fileURLToPath(new URL(HITSUJI, dist)));
+for (const page of ['host', 'play']) await cp(new URL(`hitsuji/${page}.html`, root), new URL(`_pages/${HITSUJI}/${page}.html`, dist));
