@@ -1,7 +1,7 @@
 /** 欲ばりエレベーターの部屋。進行役の親機が1台いる前提で動く。 */
 import { BaseRoom, isHost } from './base-room.js';
 import { CAST } from '../elevator/js/cast.js';
-import { MAX_PLAYERS, MIN_PLAYERS, cpuPick, cpuSay, departIfReady, isCpu, newGame, play, viewFor } from '../elevator/js/rules.js';
+import { MAX_PLAYERS, MIN_PLAYERS, advanceIfReady, cpuFinal, cpuPick, cpuSay, isCpu, newGame, play, viewFor } from '../elevator/js/rules.js';
 
 export class ElevatorRoom extends BaseRoom {
   emptyRoom() {
@@ -35,7 +35,9 @@ export class ElevatorRoom extends BaseRoom {
     }
     if (!play(room, who, type, data)) return false;
     if (type === 'NEXT') this.cpusChoose();
-    departIfReady(room, (id) => online.has(id));
+    const before = room.phase;
+    advanceIfReady(room, (id) => online.has(id));
+    if (room.phase === 'FINAL' && (before !== 'FINAL' || type === 'TIMEOUT')) this.cpusDecide();
     return true;
   }
 
@@ -90,8 +92,13 @@ export class ElevatorRoom extends BaseRoom {
     const { room } = this;
     if (room.phase !== 'CHOOSE') return;
     for (const { id } of room.gs.players.filter((p) => isCpu(p.id))) {
-      play(room, id, 'PICK', { count: cpuPick(room.gs, id) });
-      if (Math.random() < 0.6) play(room, id, 'SAY', { say: cpuSay() });
+      const count = cpuPick(room.gs, id);
+      play(room, id, 'PICK', { count, say: cpuSay(room.gs, count) });
     }
+  }
+
+  cpusDecide() {
+    const { room } = this;
+    for (const { id } of room.gs.players.filter((p) => isCpu(p.id))) play(room, id, 'PICK', { count: cpuFinal(room.gs, id) });
   }
 }

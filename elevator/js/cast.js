@@ -11,5 +11,6 @@ export const CAST = [
 ];
 export const castOf = (id) => CAST.find((c) => c.id === id) ?? CAST[0];
 
-/** えらんだあとに言いふらせるひとこと。ウソでもよい。 */
-export const SAYS = ['ひかえめ', 'ふつう', '欲ばった', '信じて！'];
+/** 本数と一緒に選ぶセリフ。ウソでもよい。吹き出しがとなりとぶつからないよう6文字まで。 */
+export const SAYS = ['ひかえめ！', 'ふつうかな', '欲ばった！', '信じて！', 'みんな減らせ', '変えるかも…'];
+export const SILENT = '……'; // セリフを選ばなかった人

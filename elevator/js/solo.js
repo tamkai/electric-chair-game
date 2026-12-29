@@ -1,14 +1,14 @@
 /** ひとり用の画面。大きい画面の演出と、手元の操作を1つにまとめたもの。 */
 import { render } from '../../static/js/shared.js';
 import { CAST } from './cast.js';
-import { button, castGrid, chooseView, say } from './controls.js';
+import { button, castGrid, chooseView, finalView, gainNote, say } from './controls.js';
 import { LocalGame } from './local-game.js';
 import { MAX_PICK } from './rules.js';
 import { Show, signed } from './show.js';
 
 const panel = document.getElementById('panel');
 const me = 'P-you';
-let state = null, char = 'cat', count = 5, lastKey = null;
+let state = null, char = 'cat', draft = { count: 5, say: null }, lastKey = null;
 
 const game = new LocalGame({
   me,
@@ -16,7 +16,8 @@ const game = new LocalGame({
     state = next;
     const gs = state.game_state;
     const key = `${state.phase}:${gs.floor}`;
-    if (key !== lastKey && state.phase === 'CHOOSE') count = Math.max(1, Math.min(MAX_PICK, Math.floor(gs.limit / gs.players.length)));
+    if (key !== lastKey && state.phase === 'CHOOSE') draft = { count: Math.max(1, Math.min(MAX_PICK, Math.floor(gs.limit / gs.players.length))), say: null };
+    if (key !== lastKey && state.phase === 'FINAL') draft.count = gs.my_pick;
     lastKey = key;
     show.update(state);
     draw();
@@ -43,11 +44,12 @@ function view(gs) {
       ${castGrid(char, [], show.photos)}${button('start', 'このキャラで乗る')}`;
   }
   switch (state.phase) {
-    case 'CHOOSE': return chooseView({ gs, count, me });
+    case 'CHOOSE': return chooseView({ gs, draft, me });
+    case 'FINAL': return finalView({ gs, draft, me, photos: show.photos });
     case 'REVEAL': return say(`あなたは${gs.my_pick}本`, '落ちませんように…');
     case 'RESULT': {
       const gain = gs.result.gains[me];
-      return say(gain < 0 ? `落下！ ${signed(gain)}点` : `${signed(gain)}点！`, gain < 0 ? '持っていた分だけマイナスです' : '持ち込んだ分が得点です', button('next', gs.floor < gs.floors ? '次の階へ' : '結果発表'));
+      return say(gain < 0 ? `落下！ ${signed(gain)}点` : `${signed(gain)}点！`, gainNote(gs, me), button('next', gs.floor < gs.floors ? '次の階へ' : '結果発表'));
     }
     case 'GAME_OVER': {
       const score = gs.players.find((p) => p.id === me).score;
@@ -63,13 +65,13 @@ panel.addEventListener('click', (event) => {
   if (!b || b.disabled) return;
   const { action } = b.dataset;
   if (b.dataset.char) { char = b.dataset.char; parade(); }
-  if (b.dataset.count) count = Number(b.dataset.count);
-  if (action === 'less') count--;
-  if (action === 'more') count++;
+  if (b.dataset.count) draft.count = Number(b.dataset.count);
+  if (action === 'less') draft.count--;
+  if (action === 'more') draft.count++;
   if (action === 'cast') { state = null; parade(); }
-  if (b.dataset.say) return game.send('SAY', { say: Number(b.dataset.say) });
+  if (b.dataset.say) draft.say = Number(b.dataset.say) === draft.say ? null : Number(b.dataset.say);
   if (action === 'start') return game.start(char);
-  if (action === 'pick') return game.send('PICK', { count });
+  if (action === 'pick') return game.send('PICK', draft);
   if (action === 'unpick') return game.send('UNPICK');
   if (action === 'next') return game.send('NEXT');
   draw();

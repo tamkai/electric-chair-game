@@ -273,7 +273,7 @@ export class ElevatorStage extends View {
    * 少ない人から順に中身を見せ、重すぎたら重い人から落とす。
    * on(場面, 値) で、文字と音を担当する側に進み具合を伝える。
    */
-  reveal({ picks, limit, result, riders }, on = () => {}) {
+  reveal({ picks, limit, result, riders, underdogs = [] }, on = () => {}) {
     return this.play(async ({ wait, tween }) => {
       for (const id of result.order) { // 途中から見た画面でも、全員が乗っているところから始める
         const r = this.riders.get(id);
@@ -308,6 +308,7 @@ export class ElevatorStage extends View {
         for (const id of result.order) { const w = this.riders.get(id).who; w.pose = 'cheer'; this.say(id, null); }
         this.sag = 0;
         await wait(1.7);
+        await this.honor({ picks, result, underdogs, wait }, on);
         return;
       }
 
@@ -373,7 +374,27 @@ export class ElevatorStage extends View {
       }
       on('settled', { total, riders });
       await wait(1.5);
+      await this.honor({ picks, result, underdogs, wait }, on);
     });
+  }
+
+  /** 得点が増える人の紹介。最下位の人は欲ばり王より倍率が高いので、そちらだけを見せる。 */
+  async honor({ picks, result, underdogs, wait }, on) {
+    const king = result.king && !underdogs.includes(result.king) ? result.king : null;
+    for (const [step, ids] of [['king', king ? [king] : []], ['underdog', underdogs]]) {
+      if (!ids.length) continue;
+      this.focus = this.riders.get(ids[0]);
+      for (const id of ids) {
+        const r = this.riders.get(id);
+        r.who.pose = 'cheer';
+        this.count(id, `${picks[id]}×${result.times[id]}`);
+        this.say(id, null);
+        for (let i = 0; i < 14; i++) this.toss(new Vector3(r.slot, 2.2, 0.4), new Vector3(rand(-2, 2), rand(2, 5), rand(0, 2)), true);
+      }
+      on(step, { id: ids[0], ids });
+      await wait(1.9);
+    }
+    this.focus = null;
   }
 
   /** 途中で開き直した画面に、結果のあとの様子だけを見せる。 */

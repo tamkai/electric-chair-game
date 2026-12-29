@@ -1,6 +1,6 @@
 /** ひとり用。サーバーなしで、CPUと同じエレベーターに乗る。 */
 import { CAST } from './cast.js';
-import { cpuPick, cpuSay, departIfReady, isCpu, newGame, play, viewFor } from './rules.js';
+import { advanceIfReady, cpuFinal, cpuPick, cpuSay, isCpu, newGame, play, viewFor } from './rules.js';
 
 export class LocalGame {
   constructor({ me, onState }) {
@@ -23,7 +23,7 @@ export class LocalGame {
   act(who, type, data) {
     const before = this.phase;
     if (!play(this, who, type, data)) return;
-    departIfReady(this, () => true);
+    advanceIfReady(this, () => true);
     if (this.phase === before) this.emit(); else this.entered();
   }
 
@@ -31,12 +31,13 @@ export class LocalGame {
     this.timers.forEach(clearTimeout);
     this.timers = [];
     this.emit();
-    if (this.phase !== 'CHOOSE') return;
+    const choosing = this.phase === 'CHOOSE';
+    if (!choosing && this.phase !== 'FINAL') return;
     for (const { id } of this.gs.players.filter((p) => isCpu(p.id))) {
       this.timers.push(setTimeout(() => {
-        if (Math.random() < 0.7) this.act(id, 'SAY', { say: cpuSay() });
-        this.act(id, 'PICK', { count: cpuPick(this.gs, id) });
-      }, 1200 + Math.random() * 5000));
+        const count = choosing ? cpuPick(this.gs, id) : cpuFinal(this.gs, id);
+        this.act(id, 'PICK', { count, say: cpuSay(this.gs, count) });
+      }, 1200 + Math.random() * (choosing ? 5000 : 3500)));
     }
   }
 }

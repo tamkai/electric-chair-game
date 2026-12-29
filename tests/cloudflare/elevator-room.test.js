@@ -29,6 +29,8 @@ test('親機とスマホ3台で、最初から優勝決定、再戦まで進む'
   for (let floor = 1; floor <= 5; floor++) {
     for (const p of [host, ...phones]) await p.until((s) => s.phase === 'CHOOSE' && s.game_state.floor === floor);
     phones.forEach((p, i) => p.send('PICK', { count: [2, 3, 10][i] }));
+    for (const p of phones) await p.until(phase('FINAL'));
+    phones.forEach((p, i) => p.send('PICK', { count: [2, 3, 10][i] }));
     await host.until(phase('REVEAL'));
     assert.deepEqual(host.state.game_state.picks, { 'P-1': 2, 'P-2': 3, 'P-3': 10 });
     assert.equal((await phones[0].until(phase('REVEAL'))).game_state.result, null);
@@ -69,5 +71,8 @@ test('つながっていない人を待たずに出発する', async () => {
   await host.until((s) => !s.players['P-3'].is_connected);
   a.send('PICK', { count: 4 });
   b.send('PICK', { count: 4 });
+  await a.until(phase('FINAL'));
+  a.send('PICK', { count: 4 });
+  b.send('PICK', { count: 5 });
   assert.equal((await host.until(phase('REVEAL'))).game_state.picks['P-3'], 1);
 });

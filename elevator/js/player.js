@@ -2,7 +2,7 @@
 import { RoomConnection } from '../../static/js/connection.js';
 import { Countdown, esc, render } from '../../static/js/shared.js';
 import { CAST } from './cast.js';
-import { button, castGrid, chooseView, say } from './controls.js';
+import { button, castGrid, chooseView, finalView, gainNote, say } from './controls.js';
 import { createFigure } from './figure.js';
 import { MAX_PICK } from './rules.js';
 import { signed } from './show.js';
@@ -19,7 +19,7 @@ export function startPlayer({ roomId, me }) {
   const vibrate = (pattern) => navigator.vibrate?.(pattern);
   const photos = portraits();
   const figure = createFigure($('stage'));
-  let state = null, count = 3, lastKey = null, editing = false;
+  let state = null, draft = { count: 3, say: null }, lastKey = null, editing = false;
   let char = store.get('yokubari_char') ?? CAST[Math.floor(Math.random() * CAST.length)].id;
 
   const countdown = new Countdown($('timer'), () => net.send('TIMEOUT'));
@@ -31,7 +31,7 @@ export function startPlayer({ roomId, me }) {
       const key = `${state.phase}:${gs?.floor}`;
       if (key !== lastKey) onEnter();
       lastKey = key;
-      countdown.set(state.phase === 'CHOOSE' ? gs : null);
+      countdown.set(['CHOOSE', 'FINAL'].includes(state.phase) ? gs : null);
       if (state.phase === 'REVEAL') watchStuck(gs);
       draw();
     },
@@ -47,7 +47,8 @@ export function startPlayer({ roomId, me }) {
 
   function onEnter() {
     const gs = state.game_state;
-    if (state.phase === 'CHOOSE' && mine()) { count = Math.max(1, Math.min(MAX_PICK, Math.floor(gs.limit / gs.players.length))); vibrate(100); }
+    if (state.phase === 'CHOOSE' && mine()) { draft = { count: Math.max(1, Math.min(MAX_PICK, Math.floor(gs.limit / gs.players.length))), say: null }; vibrate(100); }
+    if (state.phase === 'FINAL' && mine()) { draft.count = gs.my_pick; vibrate(100); }
     if (state.phase === 'RESULT' && mine()) vibrate(gs.result.gains[me] < 0 ? [200, 60, 200, 60, 500] : 90);
   }
 
@@ -74,7 +75,8 @@ export function startPlayer({ roomId, me }) {
   }
 
   function pose(gs) {
-    if (state.phase === 'CHOOSE') return gs.my_pick === null ? figure?.set('carry', count) : figure?.set('covered', gs.my_pick);
+    if (state.phase === 'CHOOSE') return gs.my_pick === null ? figure?.set('carry', draft.count) : figure?.set('covered', gs.my_pick);
+    if (state.phase === 'FINAL') return gs.chosen.includes(me) ? figure?.set('covered', gs.my_pick) : figure?.set('carry', draft.count);
     if (state.phase === 'REVEAL') return figure?.set('covered', gs.my_pick);
     if (state.phase === 'RESULT') return gs.result.gains[me] < 0 ? figure?.set('fall') : figure?.set('cheer', gs.my_pick);
     return figure?.set(gs.winners.includes(me) ? 'cheer' : 'sad');
@@ -87,13 +89,12 @@ export function startPlayer({ roomId, me }) {
     }
     if (!player) return say('いまゲーム中です', '大きい画面でいっしょに見てください。次のゲームから参加できます。');
     switch (state.phase) {
-      case 'CHOOSE': return chooseView({ gs, count, me });
+      case 'CHOOSE': return chooseView({ gs, draft, me });
+      case 'FINAL': return finalView({ gs, draft, me, photos });
       case 'REVEAL': return say('大きい画面を見て！', `あなたは${gs.my_pick}本持っています`);
       case 'RESULT': {
         const gain = gs.result.gains[me];
-        return gain < 0
-          ? say(`落下！ ${signed(gain)}点`, `${gs.my_pick}本は欲ばりすぎでした`)
-          : say(`${signed(gain)}点！`, gs.result.falls.length ? '落ちずに残りました' : '全員セーフ。持ち込んだ分が得点です');
+        return say(gain < 0 ? `落下！ ${signed(gain)}点` : `${signed(gain)}点！`, gainNote(gs, me));
       }
       case 'GAME_OVER': {
         const place = gs.players.filter((p) => p.score > player.score).length + 1;
@@ -126,11 +127,11 @@ export function startPlayer({ roomId, me }) {
     if (!b || b.disabled) return;
     const { action } = b.dataset;
     if (b.dataset.char) char = b.dataset.char;
-    if (b.dataset.count) count = Number(b.dataset.count);
-    if (b.dataset.say) net.send('SAY', { say: Number(b.dataset.say) });
-    if (action === 'less') count--;
-    if (action === 'more') count++;
-    if (action === 'pick') net.send('PICK', { count });
+    if (b.dataset.count) draft.count = Number(b.dataset.count);
+    if (b.dataset.say) draft.say = Number(b.dataset.say) === draft.say ? null : Number(b.dataset.say);
+    if (action === 'less') draft.count--;
+    if (action === 'more') draft.count++;
+    if (action === 'pick') net.send('PICK', draft);
     if (action === 'unpick') net.send('UNPICK');
     if (action === 'edit') { editing = true; char = state.players[me].char; }
     if (b.type !== 'submit') { vibrate(action === 'pick' ? 60 : 15); draw(); }

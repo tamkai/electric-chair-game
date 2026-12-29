@@ -2,8 +2,8 @@
  * ゲームの状態を、舞台の演出・文字・音に変える。親機とひとり用の画面が共用する。
  */
 import { Countdown, esc, render } from '../../static/js/shared.js';
-import { SAYS, castOf } from './cast.js';
-import { FLOORS } from './rules.js';
+import { SAYS, SILENT, castOf } from './cast.js';
+import { FLOORS, KING_BONUS, UNDERDOG_BONUS } from './rules.js';
 import { Sounds } from './sound.js';
 import { createElevator } from './stage.js';
 import { portraits } from './view.js';
@@ -40,11 +40,12 @@ export class Show {
     this.key = key;
     if (this.stage) this.stage.lobbyTop = gs ? 0 : this.lobbyTop;
     if (this.stage) this.stage.side = gs || innerWidth < innerHeight ? 0 : this.lobbySide;
-    this.countdown.set(state.phase === 'CHOOSE' ? gs : null); // 発表中の上限は見せない
+    const deciding = ['CHOOSE', 'FINAL'].includes(state.phase);
+    this.countdown.set(deciding ? gs : null); // 発表中の上限は見せない
     if (state.phase === 'REVEAL' && !this.guard) this.guard = setTimeout(() => { this.guard = null; this.send('SHOWN'); }, 60000);
     if (state.phase !== 'REVEAL') { clearTimeout(this.guard); this.guard = null; }
     if (entered) this.enter(first);
-    if (state.phase === 'CHOOSE') this.seat();
+    if (deciding) this.seat();
     if (!gs) {
       this.stage?.lineUp(Object.values(state.players).filter((p) => p.is_connected).map((p) => ({ id: p.player_id, name: p.name, char: p.char })), { focus: state.focus });
     }
@@ -64,19 +65,19 @@ export class Show {
         this.sounds.motor(2.2);
         await stage.ride();
         this.busy = false;
-        if (!here()) return;
         this.sounds.chime();
       }
       this.busy = false;
-      stage?.clear();
-      this.boarding = false;
+      if (this.gs?.floor !== gs.floor) return;
+      stage?.clear(); // 上がっている間に全員が決めていても、ここで前の階の様子を片づける
       this.seat();
     }
+    if (state.phase === 'FINAL') this.sounds.chime();
     if (state.phase === 'REVEAL') {
       while (this.busy || this.boarding) { await sleep(60); if (!here()) return; }
       await sleep(500);
       if (!here()) return;
-      const done = stage ? await stage.reveal({ picks: gs.picks, limit: gs.limit, result: gs.result, riders: gs.result.riding }, (step, data) => this.cue(step, data)) : await this.tell();
+      const done = stage ? await stage.reveal({ picks: gs.picks, underdogs: gs.underdogs.filter((id) => gs.result.riding.includes(id)), limit: gs.limit, result: gs.result, riders: gs.result.riding }, (step, data) => this.cue(step, data)) : await this.tell();
       if (done && here()) this.send('SHOWN');
     }
     if (state.phase === 'RESULT') {
@@ -95,25 +96,27 @@ export class Show {
 
   /** 決めた人から順に乗せる。いちどに来ても1人ずつ歩かせる。 */
   async seat() {
-    if (this.boarding || this.busy || this.state.phase !== 'CHOOSE' || !this.stage) return;
-    const { stage, key } = this;
+    if (this.boarding || this.busy || !['CHOOSE', 'FINAL'].includes(this.state.phase) || !this.stage) return;
+    const { stage } = this, floor = `:${this.gs.floor}`;
     this.boarding = true;
-    for (const r of stage.riders.values()) if (r.aboard && !this.gs.chosen.includes(r.id)) stage.leave(r.id);
+    const boarders = () => (this.state.phase === 'CHOOSE' ? this.gs.chosen : this.gs.players.map((p) => p.id));
+    for (const r of stage.riders.values()) if (r.aboard && !boarders().includes(r.id)) stage.leave(r.id);
     for (;;) {
-      const next = this.gs?.chosen.find((id) => stage.riders.get(id) && !stage.riders.get(id).aboard);
-      if (!next || this.key !== key) break;
+      const next = this.gs && boarders().find((id) => stage.riders.get(id) && !stage.riders.get(id).aboard);
+      if (!next || !this.key.endsWith(floor) || this.state.phase === 'REVEAL') break;
       stage.board(next);
       this.gossip();
       this.sounds.step();
       await sleep(380);
     }
     this.boarding = false;
-    if (this.key === key) this.gossip();
+    if (this.gs) this.gossip();
   }
 
   /** 乗っている人の「言いふらし」を吹き出しにする。 */
   gossip() {
-    for (const { id } of this.gs.players) this.stage?.say(id, this.stage.riders.get(id)?.aboard ? SAYS[this.gs.says[id]] ?? null : null);
+    const open = this.state.phase !== 'CHOOSE';
+    for (const { id } of this.gs.players) this.stage?.say(id, open && this.stage.riders.get(id)?.aboard ? SAYS[this.gs.says[id]] ?? SILENT : null);
   }
 
   /** 発表の進み具合に合わせて、見出しと音を変える。 */
@@ -121,10 +124,11 @@ export class Show {
     const { sounds, gs } = this;
     const names = (ids) => (ids.length > 2 ? `${ids.length}人` : ids.map((id) => this.nameOf(id)).join('と'));
     switch (step) {
-      case 'start': this.gossip(); this.total = 0; this.line = ['出発します！', '中身を見せてもらいましょう']; sounds.chime(); break;
+      case 'start': this.gossip(); this.total = 0; this.line = ['出発します！', this.changed().length ? `最後に${this.changed().length}人が本数を変えました` : 'だれも本数を変えませんでした']; sounds.chime(); break;
       case 'open': {
         this.total = data.total;
-        this.line = [`${this.nameOf(data.id)}は${data.count}本`, data.total > gs.limit ? '重量オーバー！' : `あと${gs.limit - data.total}本まで大丈夫`];
+        const before = gs.firsts[data.id];
+        this.line = [`${before === data.count ? '' : `${before}本から… `}${this.nameOf(data.id)}は${data.count}本`, data.total > gs.limit ? '重量オーバー！' : `あと${gs.limit - data.total}本まで大丈夫`];
         sounds.coins(data.count, data.total / gs.limit);
         if (data.total > gs.limit) sounds.buzzer();
         break;
@@ -137,10 +141,14 @@ export class Show {
       case 'fall': this.line = [`${names(data.ids)}が落ちた！`, `${gs.picks[data.ids[0]]}本も持っていました`]; sounds.whistle(); break;
       case 'crash': sounds.thud(); break;
       case 'lighter': this.total = data.total; break;
+      case 'king': this.line = [`欲ばり王は${this.nameOf(data.id)}！`, `いちばん多く持って乗りきったので得点${KING_BONUS}倍`]; sounds.fanfare(); break;
+      case 'underdog': this.line = [`${names(data.ids)}、逆転チャンス成功！`, `最下位から乗りきったので得点${UNDERDOG_BONUS}倍`]; sounds.fanfare(); break;
       case 'settled': this.line = data.riders.length ? ['軽くなった！', `${names(data.riders)}は助かりました`] : ['全員落ちた！', 'エレベーターは空っぽです']; sounds.chime(); break;
     }
     this.draw();
   }
+
+  changed() { return this.gs.players.filter(({ id }) => this.gs.picks[id] !== this.gs.firsts[id]); }
 
   /** 3Dが使えない端末では、文字だけで発表する。 */
   async tell() {
@@ -163,7 +171,7 @@ export class Show {
     document.body.dataset.phase = gs ? state.phase : 'LOBBY';
     if (!gs) return;
     const over = state.phase === 'GAME_OVER';
-    render(el.floor, over ? '<b>最上階</b>' : `<b>${gs.floor}</b>階<small>／${FLOORS}階</small>${gs.bonus > 1 ? '<em>得点2倍</em>' : ''}`);
+    render(el.floor, over ? '<b>最上階</b>' : `<b>${gs.floor}</b>階<small>／${FLOORS}階</small>${gs.bonus > 1 ? '<em>すべて${gs.bonus}倍</em>' : ''}`);
     const shown = this.total ?? 0;
     el.meter.hidden = over || this.total === null;
     el.meter.classList.toggle('is-over', shown > gs.limit);
@@ -179,11 +187,12 @@ export class Show {
   headline() {
     const { gs, state } = this;
     switch (state.phase) {
-      case 'CHOOSE': return [`全員で<strong>${gs.limit}本</strong>まで`, this.me ? '' : gs.floor === FLOORS ? '最上階は得点も減点も2倍！ 金塊を何本持ち込む？' : 'スマホで、持ち込む金塊の数をこっそり決めよう'];
+      case 'CHOOSE': return [`全員で<strong>${gs.limit}本</strong>まで`, this.me ? '' : gs.floor === FLOORS ? '最上階は得点も減点も3倍！ 金塊を何本持ち込む？' : 'スマホで、金塊の数とセリフを決めよう'];
+      case 'FINAL': return ['信じる？ 疑う？', this.me ? '' : `全員で${gs.limit}本まで。セリフを見て、本数を最終決定！`];
       case 'REVEAL': return this.line ?? ['ドアが閉まります', ''];
       case 'RESULT': {
         const { falls, riding } = gs.result;
-        if (!falls.length) return ['全員セーフ！', '持ち込んだ分がそのまま得点'];
+        if (!falls.length) return ['全員セーフ！', '持ち込んだ分が得点'];
         return riding.length ? [`${falls.flat().length}人が落下`, '落ちた人は、持っていた分だけマイナス'] : ['全員落下！', 'みんな欲ばりすぎました'];
       }
       case 'GAME_OVER': return [`${gs.winners.map((id) => this.nameOf(id)).join('と')}の${gs.winners.length > 1 ? '同時優勝' : '優勝'}！`, ''];
@@ -199,11 +208,11 @@ export class Show {
     render(this.el.board, list.map((p) => {
       const online = state.players[p.id]?.is_connected ?? true;
       const gain = state.phase === 'RESULT' ? gs.result.gains[p.id] : null;
-      const status = !online ? '切断中' : state.phase === 'CHOOSE' ? (gs.chosen.includes(p.id) ? 'OK' : '考え中') : '';
+      const status = !online ? '切断中' : ['CHOOSE', 'FINAL'].includes(state.phase) ? (gs.chosen.includes(p.id) ? 'OK' : '考え中') : '';
       const photo = this.photos[p.char];
       return `<li class="${gain < 0 ? 'fell' : ''} ${p.score === best && best > 0 ? 'lead' : ''} ${p.id === this.me ? 'me' : ''}" style="--c:${castOf(p.char).color}">
         ${photo ? `<img src="${photo}" alt="${castOf(p.char).name}">` : ''}
-        <span class="name">${esc(p.name)}</span><b class="score">${String(p.score).replace('-', '−')}</b>
+        <span class="name">${esc(p.name)}</span><b class="score">${String(p.score).replace('-', '−')}${!over && state.phase !== 'RESULT' && gs.underdogs.includes(p.id) ? `<i title="逆転チャンス">${UNDERDOG_BONUS}倍</i>` : ''}</b>
         ${gain ? `<em class="gain">${signed(gain)}</em>` : status ? `<em class="status ${status === 'OK' ? 'ok' : ''}">${status}</em>` : ''}</li>`;
     }).join(''));
   }
