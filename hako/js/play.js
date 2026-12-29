@@ -7,7 +7,8 @@ import { RULES, TRICKS } from './rules.js';
 import { HABITS } from './cpu.js';
 import { mute, sounds } from './sound.js';
 import { content, face, icon, scene, speaker } from './art.js';
-import { FACES, SAY, TITLE } from './theme.js';
+import { LID, moveArm } from './cats.js';
+import { CAST, FACES, SAY, TITLE } from './theme.js';
 import { esc } from '../static/framework/kit/ui.js';
 import { saveName, savedName } from '../static/framework/kit/room.js';
 
@@ -21,7 +22,7 @@ const some = (a, b) => a + Math.random() * (b - a);
 const HEAT = [[0, '#0a5f63'], [0.3, '#1a4f86'], [0.45, '#5f2f86'], [0.6, '#98234f'], [0.8, '#a3160f']];
 
 let net, solo, invite, view = null, s = null, seen = null, busy = false, shown = '', onAct = null, live = null;
-let who = ['あなた', '相手'], cats = ['tora', 'kuro'], showPool = false, counted = null, tell = null, copied = false, since = 0, hints = [0, 0];
+let who = ['あなた', '相手'], cats = ['chatora', 'kuro'], showPool = false, counted = null, tell = null, copied = false, since = 0, hints = [0, 0];
 
 /* ---------- 部品 ---------- */
 
@@ -82,7 +83,10 @@ const SPOT = { off: [-170, 330, 0.8], cat: [195, 306, 0.8], mid: [195, 338, 1], 
 const near = (p) => (p === ME ? 'me' : 'cat');
 function box(spot, cls = '') { const [x, y, z] = SPOT[spot], b = $('box'); b.style.transform = `translate(${x}px, ${y}px) scale(${z})`; b.setAttribute('class', cls); }
 /** 前足。y を省くと、もとの場所に戻す */
-const paw = (p, y) => { $(p === ME ? 'myPaw' : 'catPaw').style.transform = y ? `translate(195px, ${y}px)` : p === ME ? 'translate(195px, 900px)' : 'translate(262px, 272px)'; };
+const paw = (p, y) => {
+  if (p === FOE) moveArm(y && 195, y, 300 * speed);
+  else $('myPaw').style.transform = `translate(195px, ${y ?? 900}px)`;
+};
 function say(p, text) {
   const el = $(p === ME ? 'mySay' : 'catSay');
   if (text) { el.textContent = text; sounds.say(p === FOE); }
@@ -239,33 +243,33 @@ const show = {
   async look(e) {
     s = e.snap;
     if (e.who === ME) return; // 自分の分は、操作ボタンと一緒に出す
-    gaze(0, 9); paw(FOE, 262); note(`${who[FOE]}がのぞいている……`); await wait(300); box('cat', 'crack'); sounds.creak(0.4); await wait(some(600, 900)); box('cat'); paw(FOE); gaze(0, 0); await wait(300);
+    gaze(0, 9); paw(FOE, LID); note(`${who[FOE]}がのぞいている……`); await wait(300); box('cat', 'crack'); sounds.creak(0.4); await wait(some(600, 900)); box('cat'); paw(FOE); gaze(0, 0); await wait(300);
   },
   async trick(e) {
     s = { ...e.snap }; strips(e.who); if (e.trick !== 'peek' || e.who === FOE) box(near(e.who));
     await trickShow(e.who, e.trick);
-    if (e.trick === 'peek' && e.who === FOE) { say(ME, ''); paw(FOE, 262); box('cat', 'crack'); await wait(900); box('cat'); paw(FOE); await wait(300); }
+    if (e.trick === 'peek' && e.who === FOE) { say(ME, ''); paw(FOE, LID); box('cat', 'crack'); await wait(900); box('cat'); paw(FOE); await wait(300); }
   },
   async pass(e) {
     s = e.snap; actions(); hush(); note(''); box(near(e.who)); await wait(200);
     if (e.nail) await trickShow(e.who, 'nail');
     const to = 1 - e.who; tell = e.who === FOE ? e.tell ?? null : null;
     box('mid'); await wait(180);
-    say(e.who, SAY[e.say]); paw(e.who, e.who === ME ? 392 : 236); sounds.shove(); box(near(to)); await wait(420); paw(e.who);
+    say(e.who, SAY[e.say]); paw(e.who, e.who === ME ? 392 : 244); sounds.shove(); box(near(to)); await wait(420); paw(e.who);
     if (!solo && e.who === FOE && e.ms > 3000) { note(`${Math.round(e.ms / 1000)}秒まよって、渡してきた`); await wait(900); }
   },
   async opened(e) {
     const last = e.snap.winner !== null, foeOpen = e.who === FOE;
     actions(); hush(); lift(0); mood('calm'); box(near(e.passed ? 1 - e.from : e.from));
     if (e.guard) await trickShow(e.who, 'guard');
-    if (!e.passed) { if (foeOpen) { paw(FOE, 262); await wait(350); } await reveal(e, 0); }
+    if (!e.passed) { if (foeOpen) { paw(FOE, LID); await wait(350); } await reveal(e, 0); }
     else if (e.pushed && foeOpen) { // あなたがつき返した
       note('つき返した！'); gaze(0, 7); say(FOE, ''); paw(ME, 392); sounds.shove(); box('cat'); await wait(420); paw(ME);
-      paw(FOE, 262); await wait(500); await reveal(e, last ? 1 : 0.75);
+      paw(FOE, LID); await wait(500); await reveal(e, last ? 1 : 0.75);
     } else if (e.pushed) {
-      say(ME, ''); say(FOE, 'いらない！'); note(`${who[FOE]}がつき返してきた！`); paw(FOE, 250); sounds.shove(); box('me'); await wait(800); paw(FOE);
+      say(ME, ''); say(FOE, 'いらない！'); note(`${who[FOE]}がつき返してきた！`); paw(FOE, 244); sounds.shove(); box('me'); await wait(800); paw(FOE);
       paw(ME, 440); await wait(500); await reveal(e, 0.2);
-    } else { if (foeOpen) paw(FOE, 262); await reveal(e, last ? 0.95 : 0.58); }
+    } else { if (foeOpen) paw(FOE, LID); await reveal(e, last ? 0.95 : 0.58); }
     s = e.snap; await nextTurn(e.redeal);
   },
   async toss(e) {
@@ -350,7 +354,7 @@ function signals() {
   const now = view.live, foe = 1 - view.me.i, f = now.face?.[foe], waiting = s.phase === 'REPLY' && s.turn === ME;
   if (f && f !== live?.face?.[foe]) { mood(...FACES[f].look); sounds.say(true); }
   if (waiting && !!now.hold !== !!live?.hold) {
-    if (now.hold) { paw(FOE, 262); lift(1); sounds.creak(0.6); sounds.beat(0.9); buzz(30); note(`${who[FOE]}が、ふたに手をかけた……！`); }
+    if (now.hold) { paw(FOE, LID); lift(1); sounds.creak(0.6); sounds.beat(0.9); buzz(30); note(`${who[FOE]}が、ふたに手をかけた……！`); }
     else { paw(FOE); lift(0); note(`${who[FOE]}が手を引っこめた${now.drops > 1 ? `（${now.drops}回目）` : ''}`); }
   }
   live = now;
@@ -441,7 +445,7 @@ async function pump() {
       const { me, log = [] } = view;
       if (!me || !log.length) { seen = view.seq; break; }
       who = me ? [solo ? 'あなた' : `${esc(view.players[me.i].name)}`, esc(view.players[1 - me.i]?.name ?? '相手')] : who;
-      cats = solo ? ['tora', 'kuro'] : me.i ? ['shiro', 'tora'] : ['tora', 'shiro'];
+      cats = solo ? [CAST.duel[0], CAST.cpu] : [CAST.duel[me.i], CAST.duel[1 - me.i]];
       const last = log.at(-1);
       if (seen === null || seen < log[0].i - 1 || seen > last.i) {
         if (last.type === 'start') seen = last.i - 1; else { seen = last.i; s = flip(last, me.i).snap; restore(); }

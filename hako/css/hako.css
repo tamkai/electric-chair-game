@@ -46,20 +46,20 @@ h1, h2 { font: 400 40px/1.1 var(--display); text-wrap: balance; }
 #dim { position: fixed; inset: 0; background: #09040c; opacity: 0; transition: opacity .5s; pointer-events: none; }
 #fx { overflow: visible; }
 
-/* ネコ */
-.ear, .lids, #pupils, #head { transition: transform .22s; }
-#head { transform: translateY(var(--lean, 0)); }
-#pupils { transform: translate(var(--px, 0), var(--py, 3px)); }
-.lids { transform: scaleY(var(--lid, 0)); }
-.t-away #pupils { transform: translate(11px, -5px); } .t-away #head { transform: rotate(3deg); transform-origin: 195px 170px; }
-.t-ears #earL { transform: rotate(-34deg); } .t-ears #earR { transform: rotate(34deg); }
-#earL { transform-origin: 143px 80px; } #earR { transform-origin: 247px 80px; }
-.t-blink .lids { animation: blink .28s 4; }
-.face { display: none; } .m-calm .calm, .m-happy .happy, .m-shock .shock, .m-soot .shock { display: block; }
-.m-happy .lids { --lid: .62; } .m-shock #pupils circle, .m-soot #pupils circle { r: 4px; }
-.m-soot #soot { opacity: 1; } #soot { opacity: 0; transition: opacity .3s; }
-.m-soot #head, .m-shock #head { animation: tremble .13s 6; }
-#tail { animation: tail 3s infinite alternate ease-in-out; transform-origin: 268px 270px !important; }
+/* ネコ。動かす部品の回転の中心は、しぐさが変わっても同じにする（変えると、戻る途中で大きくズレる） */
+#head { transform-origin: 195px 190px; } #earL { transform-origin: 146px 104px; } #earR { transform-origin: 244px 104px; } #tail { transform-origin: 256px 326px; }
+#head, #earL, #earR, #flapL, #flapR, .gaze, .pupil, .lid { transition: transform .24s ease-out; }
+.gaze { transform: translate(var(--px, 0), var(--py, 3px)); }
+.lid { transform: scaleY(0); }
+.t-away .gaze { transform: translate(11px, -5px); } .t-away #head { transform: rotate(3deg); }
+.t-ears #earL { transform: rotate(-30deg) translateY(4px); } .t-ears #earR { transform: rotate(30deg) translateY(4px); }
+.t-ears #flapL, .t-ears #flapR { transform: translateY(9px); } .t-ears #head { transform: translateY(5px); }
+.t-blink .lid { animation: blink .28s 4; }
+.face { opacity: 0; } .m-calm .calm, .m-happy .happy, .m-shock .shock, .m-soot .shock { opacity: 1; }
+.m-happy .lid { transform: scaleY(.48); } .m-shock .pupil, .m-soot .pupil { transform: scale(.45); }
+.m-soot #soot { opacity: 1; } #soot { opacity: 0; }
+.m-soot #head, .m-shock #head { animation: shiver .13s 6; }
+#tail { animation: tail 3s infinite alternate ease-in-out; }
 
 .bubble { position: absolute; z-index: 4; max-width: 46%; padding: 7px 14px; border-radius: 18px; background: var(--paper); color: var(--ink); font: 900 17px/1.3 var(--text); opacity: 0; scale: .6; transition: opacity .15s, scale .25s cubic-bezier(.3, 1.6, .5, 1); pointer-events: none; }
 .bubble.on { opacity: 1; scale: 1; }
@@ -112,8 +112,9 @@ h1, h2 { font: 400 40px/1.1 var(--display); text-wrap: balance; }
 
 @keyframes tremble { 25% { transform: translate(-2.5px, 1px) rotate(-.7deg); } 75% { transform: translate(2.5px, -1px) rotate(.7deg); } }
 @keyframes quake { 10% { translate: -13px 8px; } 25% { translate: 12px -9px; } 40% { translate: -9px -5px; } 60% { translate: 7px 5px; } 80% { translate: -3px 2px; } }
+@keyframes shiver { 25% { transform: translate(-2.5px, 1px); } 75% { transform: translate(2.5px, -1px); } }
 @keyframes blink { 50% { transform: scaleY(1); } }
-@keyframes tail { from { transform: rotate(-7deg); } to { transform: rotate(10deg); } }
+@keyframes tail { from { transform: rotate(-4deg); } to { transform: rotate(6deg); } }
 @keyframes splash { 0% { opacity: 0; scale: .3; rotate: -8deg; } 12% { opacity: 1; scale: 1.25; } 22%, 85% { opacity: 1; scale: 1; rotate: -3deg; } 100% { opacity: 0; scale: 1; } }
 @keyframes gone { 40% { scale: 1.7; } 100% { scale: 0; opacity: 0; } }
 @keyframes pop { from { scale: 0; } 70% { scale: 1.25; } }
