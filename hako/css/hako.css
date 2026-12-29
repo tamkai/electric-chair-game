@@ -121,3 +121,25 @@ h1, h2 { font: 400 40px/1.1 var(--display); text-wrap: balance; }
 @media (prefers-reduced-motion: reduce) { #app.quake, #box.tremble #jolt, #tail, .m-soot #head, .m-shock #head, .near, .last .hp { animation: none; } }
 @media (max-height: 700px) { #scene { min-height: 150px; } }
 @media (max-height: 640px) { #actions { min-height: 124px; } #note { min-height: 44px; font-size: 16px; } .btn { min-height: 56px; } .sheet h1 { font-size: 46px; } .sheet > svg { max-height: 34vh; } }
+
+/* 2人対戦 */
+.sheet .waiting { flex: none; }
+@media (max-width: 400px) { #actions .btn:not(.full, .trick) { padding-inline: 4px; white-space: nowrap; font-size: 17px; } .strip { gap: 7px; padding: 5px 9px; } .hp .ico, .fish .ico { width: 18px; height: 18px; } }
+.strip b { max-width: 5.2em; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.waiting { flex: 1 1 100%; text-align: center; font-size: 15px; }
+.faces { flex: 1 1 100%; display: flex; justify-content: center; gap: 8px; }
+.faces button { flex: 0 1 60px; aspect-ratio: 1; padding: 6px; border: 3px solid transparent; border-radius: 16px; background: var(--paper); }
+.faces button[aria-pressed=true] { border-color: var(--me); background: #ffd9a8; }
+.faces svg { display: block; width: 100%; }
+.modes { display: flex; gap: 10px; } .sheet .modes .btn { flex: 1 1 0; }
+.sheet .modes .btn { min-height: 70px; }
+.sheet a, .link { border: 0; background: none; text-decoration: underline; color: #fff; text-align: center; padding: 10px; font-size: 15px; }
+.sheet a.btn { display: grid; place-items: center; color: var(--ink); text-decoration: none; font-size: 18px; }
+.sheet form { display: grid; gap: 8px; }
+.sheet label small { font-weight: 500; }
+.sheet input { height: 54px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--paper); color: var(--ink); font: 900 20px var(--text); }
+.qr { width: min(300px, 78vw); margin: auto; border-radius: 20px; overflow: hidden; background: #fff; } .qr svg { display: block; width: 100%; height: auto; }
+.offline { position: fixed; z-index: 10; inset: 0 0 auto; padding: max(8px, env(safe-area-inset-top)) 16px 8px; background: var(--hot); text-align: center; font-size: 14px; }
+.absent { position: fixed; z-index: 8; left: 16px; right: 16px; top: 40%; max-width: 448px; margin: auto; padding: 16px; border-radius: 16px; background: var(--paper); color: var(--ink); text-align: center; }
+.absent .chip { --c: var(--ink); margin-top: 10px; min-height: 44px; color: inherit; font-size: 15px; }
+.btn:disabled:not(.main) { opacity: .45; }

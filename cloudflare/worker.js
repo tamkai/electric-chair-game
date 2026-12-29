@@ -8,6 +8,7 @@ export { MonosashiRoom } from './monosashi-room.js';
 export { HamariRoom } from './hamari-room.js';
 export { HitorichigaiRoom } from './hitorichigai-room.js';
 export { HitsujiRoom } from './hitsuji-room.js';
+export { HakoRoom } from './hako-room.js';
 
 // アドレスの先頭 -> 部屋。build.mjs の置き場所と wrangler.jsonc の routes も同じ名前
-export default createWorker({ apps: { 'denki-isu': 'ROOM', yokubari: 'ELEVATOR_ROOM', sympathy: 'SYMPATHY_ROOM', monosashi: 'MONOSASHI_ROOM', hamari: 'HAMARI_ROOM', hitorichigai: 'HITORICHIGAI_ROOM', hitsuji: 'HITSUJI_ROOM' }, home: 'denki-isu' });
+export default createWorker({ apps: { 'denki-isu': 'ROOM', yokubari: 'ELEVATOR_ROOM', sympathy: 'SYMPATHY_ROOM', monosashi: 'MONOSASHI_ROOM', hamari: 'HAMARI_ROOM', hitorichigai: 'HITORICHIGAI_ROOM', hitsuji: 'HITSUJI_ROOM', hako: 'HAKO_ROOM' }, home: 'denki-isu' });
