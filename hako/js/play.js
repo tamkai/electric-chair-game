@@ -21,8 +21,9 @@ const buzz = (p) => { try { navigator.vibrate?.(p); } catch { /* 対応してい
 const some = (a, b) => a + Math.random() * (b - a);
 const HEAT = [[0, '#0a5f63'], [0.3, '#1a4f86'], [0.45, '#5f2f86'], [0.6, '#98234f'], [0.8, '#a3160f']];
 
+const cats = [CAST.me, CAST.foe];
 let net, solo, invite, view = null, s = null, seen = null, busy = false, shown = '', onAct = null, live = null;
-let who = ['あなた', '相手'], cats = ['chatora', 'kuro'], showPool = false, counted = null, tell = null, copied = false, since = 0, hints = [0, 0];
+let who = ['あなた', '相手'], showPool = false, counted = null, tell = null, copied = false, since = 0, hints = [0, 0];
 
 /* ---------- 部品 ---------- */
 
@@ -445,7 +446,6 @@ async function pump() {
       const { me, log = [] } = view;
       if (!me || !log.length) { seen = view.seq; break; }
       who = me ? [solo ? 'あなた' : `${esc(view.players[me.i].name)}`, esc(view.players[1 - me.i]?.name ?? '相手')] : who;
-      cats = solo ? [CAST.duel[0], CAST.cpu] : [CAST.duel[me.i], CAST.duel[1 - me.i]];
       const last = log.at(-1);
       if (seen === null || seen < log[0].i - 1 || seen > last.i) {
         if (last.type === 'start') seen = last.i - 1; else { seen = last.i; s = flip(last, me.i).snap; restore(); }
