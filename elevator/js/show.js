@@ -171,7 +171,7 @@ export class Show {
     document.body.dataset.phase = gs ? state.phase : 'LOBBY';
     if (!gs) return;
     const over = state.phase === 'GAME_OVER';
-    render(el.floor, over ? '<b>最上階</b>' : `<b>${gs.floor}</b>階<small>／${FLOORS}階</small>${gs.bonus > 1 ? '<em>すべて${gs.bonus}倍</em>' : ''}`);
+    render(el.floor, over ? '<b>最上階</b>' : `<b>${gs.floor}</b>階<small>／${FLOORS}階</small>${gs.bonus > 1 ? `<em>すべて${gs.bonus}倍</em>` : ''}`);
     const shown = this.total ?? 0;
     el.meter.hidden = over || this.total === null;
     el.meter.classList.toggle('is-over', shown > gs.limit);

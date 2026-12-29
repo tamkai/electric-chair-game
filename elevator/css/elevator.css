@@ -75,13 +75,14 @@ button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-c
 #board li { position: relative; flex: 0 1 calc(var(--u) * 17); display: grid; grid-template-columns: calc(var(--u) * 5) minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: calc(var(--u) * .6); padding: calc(var(--u) * .6) calc(var(--u) * .9); border-radius: calc(var(--u) * 1.3); background: var(--ink); transition: background-color .3s; }
 #board img { grid-row: 1 / 3; width: 100%; aspect-ratio: 1; border-radius: 50%; background: color-mix(in srgb, var(--c) 45%, #fff4da); }
 #board .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(var(--u) * 1.5); line-height: 1.3; }
-#board .score { font: 400 calc(var(--u) * 2.9)/1 var(--display); }
+#board .score { white-space: nowrap; font: 400 calc(var(--u) * 2.9)/1 var(--display); }
 #board em { position: absolute; right: calc(var(--u) * .5); top: 0; translate: 0 -45%; padding: .1em .65em; border-radius: 99px; font-style: normal; font-weight: 900; font-size: calc(var(--u) * 1.3); background: #6d4a42; color: var(--cream); }
 #board em.ok { background: #5bc46a; color: #06270d; }
 #board em.gain { background: var(--gold); color: var(--ink); font: 400 calc(var(--u) * 2)/1.4 var(--display); animation: pop .35s; }
 #board .fell { background: #8f1d14; }
 #board .fell em.gain { background: #fff; color: #b01f10; }
-#board .score i { margin-left: .4em; padding: .15em .5em; border-radius: 99px; background: var(--red); color: #fff; font: 900 .48em/1 var(--text); vertical-align: middle; }
+/* 点の桁数が増えてもぶつからないよう、顔写真の下のふちに重ねる */
+#board .score i { position: absolute; left: calc(var(--u) * .9); bottom: calc(var(--u) * .3); padding: .2em .55em; border-radius: 99px; background: var(--red); color: #fff; font: 900 calc(var(--u) * 1.3)/1 var(--text); }
 #board .lead .score { color: var(--gold); }
 
 #board.many { gap: calc(var(--u) * .5); }
@@ -188,6 +189,8 @@ button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-c
   .solo #board li { grid-template-columns: 1fr; justify-items: center; padding: 5px 2px 7px; flex: 1 1 0; }
   .solo #board img { grid-row: auto; width: 40px; }
   .solo #board .name { font-size: 12px; max-width: 100%; }
+  .solo #floor em { display: inline-block; width: auto; margin: 0 0 0 .6em; vertical-align: middle; }
+  .solo #board .score i { left: 50%; bottom: auto; top: 33px; translate: -50% 0; font-size: 11px; }
 }
 @media (min-width: 900px) and (min-height: 560px) {
   .solo .panel { padding-block: 14px 18px; min-height: 0; border-radius: 0; }
