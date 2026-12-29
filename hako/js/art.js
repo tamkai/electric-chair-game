@@ -8,17 +8,28 @@ export const icon = {
   fish: wrap('fishy', FISH),
   bomb: wrap('bomby', `<circle cx="17" cy="24" r="15.500" fill="#ff6a55"/>${BOMB}`),
   heart: wrap('heart', '<path d="M20 36 5 20A9.500 9.500 0 0 1 20 9a9.500 9.500 0 0 1 15 11z" fill="#ff5a5f"/><path d="M9 17a5 5 0 0 1 5-5" fill="none" stroke="#ffc2c0" stroke-width="3" stroke-linecap="round"/>'),
-  box: wrap('boxy', '<path d="M6 16h28v20H6z" fill="#dc9a52"/><path d="M20 16h14v20H20z" fill="#bd7a38"/><path d="M3 9h34v8H3z" fill="#f2bc7c"/>'),
+  box: wrap('boxy', '<path d="M6 16h28v20H6z" fill="#dc9a52"/><path d="M20 16h14v20H20z" fill="#bd7a38"/><path d="M3 9h34v8H3z" fill="#f7e6c4"/><path d="m3 9 5.700 3L14.300 9v8l-5.600-0zM25.700 9l5.600 3L37 9v8H25.700zM14.300 13l5.700 3 5.700-3v4H14.300z" fill="#a5343a"/>'),
   paw: wrap('pawy', '<g fill="#ff9d3c"><ellipse cx="20" cy="27" rx="10" ry="8.500"/><circle cx="7.500" cy="19" r="4.500"/><circle cx="15" cy="11" r="4.800"/><circle cx="25" cy="11" r="4.800"/><circle cx="32.500" cy="19" r="4.500"/></g>'),
 };
 export const speaker = (off) => `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="#fff"/>${off ? '<path d="m17 9 5 6m0-6-5 6"/>' : '<path d="M17 9q2 3 0 6m3-9q4 6 0 12"/>'}</svg>`;
 
+/* 大正の喫茶店ふうの色ガラスの窓。地の色（箱の危なさ）が透けるように、色は薄く重ねる */
+const at = (r, a) => `${(195 + r * Math.cos(a)).toFixed(1)} ${(152 - r * Math.sin(a)).toFixed(1)}`;
+const GLASS = ['#ffb84d', '#fff0c4', '#f0705c', '#fff0c4', '#ffb84d', '#fff0c4', '#f0705c', '#fff0c4', '#ffb84d'];
+const pane = (color, i) => { const a = (i * Math.PI) / 9, b = a + Math.PI / 9; return `<path d="M${at(118, a)}L${at(158, a)}A158 158 0 0 0 ${at(158, b)}L${at(118, b)}A118 118 0 0 1 ${at(118, a)}z" fill="${color}"/>`; };
+const side = (x) => `<path d="M${x} 152h40v36h-40z" fill="#fff0c4"/><path d="M${x} 188h40v38h-40z" fill="#f0705c"/><path d="M${x} 226h40v40h-40z" fill="#ffb84d"/>`;
+const WINDOW = `<path d="M37 270V152a158 158 0 0 1 316 0v118z" fill="#fff" opacity=".1"/>
+  <g opacity=".68">${GLASS.map(pane).join('')}${side(37)}${side(313)}</g>
+  <g fill="none" stroke="#4a2420" stroke-width="2.500"><path d="M77 270V152a118 118 0 0 1 236 0v118M37 152h40m-40 36h40m-40 38h40m236-74h40m-40 36h40m-40 38h40"/>${GLASS.slice(1).map((_, i) => `<path d="M${at(118, ((i + 1) * Math.PI) / 9)}L${at(158, ((i + 1) * Math.PI) / 9)}"/>`).join('')}</g>
+  <path d="M37 270V152a158 158 0 0 1 316 0v118" fill="none" stroke="#d9a441" stroke-width="6"/><path d="M77 270V152a118 118 0 0 1 236 0v118" fill="none" stroke="#d9a441" stroke-width="3.500"/>`;
+/* 矢絣 */
+const YAGASURI = [-69, -46, -23, 0, 23, 46].map((x, i) => { const y = i % 2 ? -94 : -82.5; return `<path d="M${x} ${y}l11.500 6 11.500-6v11.500l-11.500 6-11.500-6z" fill="#a5343a"/>`; }).join('');
+
 /** foe=向かいのネコ、me=自分の前足の色 */
 export const scene = (foe = 'kuro', me = 'chatora') => `<svg viewBox="0 0 390 400" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
-  <path d="M195-160 -60 330h510z" fill="#fff" opacity=".07"/>
-  <ellipse cx="195" cy="170" rx="185" ry="165" fill="#fff" opacity=".09"/>
+  ${WINDOW}
   <g id="cat" class="m-calm">${cat(foe)}</g>
-  <path d="M-900 262h2190v3000H-900z" fill="#7b3b2a"/><path d="M-900 262h2190v11H-900z" fill="#b5613f"/>
+  <path d="M-900 262h2190v3000H-900z" fill="#7b3b2a"/><path d="M-900 262h2190v11H-900z" fill="#a8583a"/><path d="M-900 273h2190v3H-900z" fill="#d9a441"/>
   <path d="M-900 318h2190M-900 372h2190" stroke="#64301f" stroke-width="3"/>
   <ellipse cx="195" cy="330" rx="180" ry="52" fill="#ffd9a0" opacity=".13"/>
   ${arm(foe)}
@@ -28,7 +39,7 @@ export const scene = (foe = 'kuro', me = 'chatora') => `<svg viewBox="0 0 390 40
     <g id="content"></g>
     <path d="M-62-74H62V0H-62z" fill="#e2a45c"/><path d="M26-74h36V0H26z" fill="#c2803e"/><path d="M-62-74H62v9H-62z" fill="#a4662c" opacity=".6"/>
     <path d="M-14-48a14 13 0 1 1 19 12q-5 3-5 9" fill="none" stroke="#7a4216" stroke-width="7" stroke-linecap="round"/><circle cx="0" cy="-13" r="4.500" fill="#7a4216"/>
-    <g id="lid"><path d="M-69-94H69v23H-69z" fill="#f5c384"/><path d="M30-94h39v23H30z" fill="#d79853"/><path d="M-12-94h24v23h-24z" fill="#fff0cf"/></g>
+    <g id="lid"><clipPath id="lidEdge"><path d="M-69-94H69v23H-69z"/></clipPath><path d="M-69-94H69v23H-69z" fill="#f7e6c4"/><g clip-path="url(#lidEdge)">${YAGASURI}</g><path d="M30-94h39v23H30z" fill="#3a1414" opacity=".22"/></g>
   </g></g>
   <g id="myPaw" class="paw" style="transform:translate(195px,900px)">${myPaw(me)}</g>
   <g id="fx"></g></svg>`;
