@@ -45,6 +45,13 @@ for (const part of ['js', 'css', 'index.html', 'solo.html']) await cp(new URL(`s
 await copyKit(fileURLToPath(new URL(SYMPATHY, dist)));
 for (const page of ['host', 'play']) await cp(new URL(`sympathy/${page}.html`, root), new URL(`_pages/${SYMPATHY}/${page}.html`, dist));
 
+// ものさし。シンパシーと同じ置き方
+const MONOSASHI = 'monosashi';
+await mkdir(new URL(`_pages/${MONOSASHI}/`, dist), { recursive: true });
+for (const part of ['js', 'css', 'index.html', 'solo.html']) await cp(new URL(`monosashi/${part}`, root), new URL(`${MONOSASHI}/${part}`, dist), { recursive: true });
+await copyKit(fileURLToPath(new URL(MONOSASHI, dist)));
+for (const page of ['host', 'play']) await cp(new URL(`monosashi/${page}.html`, root), new URL(`_pages/${MONOSASHI}/${page}.html`, dist));
+
 // ハマリ文句。3Dは使わないので、部屋とQRの部品だけを置く
 const HAMARI = 'hamari';
 await mkdir(new URL(`_pages/${HAMARI}/`, dist), { recursive: true });

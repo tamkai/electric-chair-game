@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>ものさし</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+    <link href="css/monosashi.css" rel="stylesheet">
+</head>
+<body class="entry">
+    <main>
+        <div class="pencils" id="pencils"></div>
+        <h1 class="logo">ものさし</h1>
+        <p>1〜100の秘密の数字を言葉だけで伝え合い、全員で小さい順に並べる協力ゲームです。3〜10人で遊びます。</p>
+        <button type="button" class="btn btn-main" id="open">みんなで遊ぶ<small>iPadやPCを大きい画面にして、スマホで参加</small></button>
+        <a class="btn btn-sub" href="solo.html">ひとりで試す（CPUと）</a>
+    </main>
+    <script type="module">
+        import { pencil } from './js/pencils.js';
+        import { newRoomId } from './static/framework/kit/room.js';
+        document.getElementById('pencils').innerHTML = [1, 2, 3, 4, 5].map((no) => pencil(no, no === 3 ? 'idle' : 'done')).join('');
+        document.getElementById('open').addEventListener('click', () => { location.href = 'host/' + newRoomId(); });
+    </script>
+</body>
+</html>
