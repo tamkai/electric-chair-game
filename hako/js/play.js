@@ -415,7 +415,7 @@ function absent() {
   app.append(p); $('quit').addEventListener('click', () => net.send('QUIT'));
 }
 
-export const how = () => `<ul class="how"><li>${icon.box}箱の中身は、魚かドカン。自分の番だけのぞける。</li>
+export const how = () => `<ul class="how"><li>${icon.box}箱の中身は、魚かドカン。<br>自分の番だけ、のぞける。</li>
   <li>${icon.paw}自分で開けるか、うそをついて渡すか。渡されたら、開けるか、つき返すか。</li>
   <li>${icon.fish}魚5匹で勝ち。ドカン3回で負け。</li></ul>`;
 
