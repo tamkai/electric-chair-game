@@ -121,7 +121,7 @@ button:disabled { cursor: default; }
 .tray.many { gap: calc(var(--u) * .7); margin-bottom: calc(var(--u) * 1); }
 .tray.many .card { font-size: calc(var(--u) * 1.6); }
 .host .view:has(.tray.many) { gap: calc(var(--u) * .8); }
-.host .view:has(.tray.many) .board { font-size: min(calc(var(--u) * 3.8), 6cqw); padding-block: calc(var(--u) * .7); }
+.host .view:has(.tray.many) .board { font-size: calc(var(--u) * 3); line-height: 1.6; padding-block: calc(var(--u) * .5); }
 .tray small { display: block; font-size: calc(var(--u) * 1.3); }
 .tray .back { background: var(--ink); color: var(--sun); }
 .tray .on { background: var(--ink); color: var(--sun); }
