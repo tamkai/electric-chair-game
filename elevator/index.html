@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>欲ばりエレベーター</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+    <link href="elevator/css/elevator.css" rel="stylesheet">
+</head>
+<body class="entry">
+    <div class="stage" id="stage"></div>
+    <main>
+        <h1 class="logo"><span>欲ばり</span>エレベーター</h1>
+        <p>金塊をこっそり持ち込もう。合計が重すぎると、多い人から落ちる。3〜8人で遊ぶパーティーゲームです。</p>
+        <button type="button" class="btn btn-main" id="open">みんなで遊ぶ<small>iPadやPCを大きい画面にして、スマホで参加</small></button>
+        <a class="btn btn-sub" href="elevator/solo.html">ひとりで試す（CPU対戦）</a>
+    </main>
+    <script type="module">
+        import { CAST } from './elevator/js/cast.js';
+        import { createElevator } from './elevator/js/stage.js';
+        const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 読み間違えやすい文字は使わない
+        document.getElementById('open').addEventListener('click', () => {
+            location.href = 'host/' + Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => letters[n % letters.length]).join('');
+        });
+        const stage = createElevator(document.getElementById('stage'), { inset: { top: 0.04, bottom: 0.04 } });
+        stage?.lineUp(CAST.map((c) => ({ id: c.id, name: c.name, char: c.id })));
+    </script>
+</body>
+</html>

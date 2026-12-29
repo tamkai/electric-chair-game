@@ -8,6 +8,13 @@ export {
   RingGeometry, Scene, ShaderMaterial, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3,
   WebGLRenderer, WebGLRenderTarget,
 } from 'three';
+// 欲ばりエレベーター用
+export {
+  BackSide, CanvasTexture, ConeGeometry, DirectionalLight, HemisphereLight, MeshStandardMaterial,
+  NeutralToneMapping, PCFShadowMap, PMREMGenerator, PointLight, RepeatWrapping, SRGBColorSpace,
+} from 'three';
+export { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+export { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 export { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 export { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
