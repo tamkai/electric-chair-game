@@ -37,3 +37,10 @@ for (const part of ['js', 'css', 'solo.html']) await cp(new URL(`elevator/${part
 await copyKit(fileURLToPath(new URL(ELEVATOR, dist)), { with3d: true });
 await cp(new URL('elevator/index.html', root), new URL(`${ELEVATOR}/index.html`, dist));
 for (const page of ['host', 'play']) await cp(new URL(`elevator/${page}.html`, root), new URL(`_pages/${ELEVATOR}/${page}.html`, dist));
+
+// シンパシー。3Dは使わないので、部屋とQRの部品だけを置く
+const SYMPATHY = 'sympathy';
+await mkdir(new URL(`_pages/${SYMPATHY}/`, dist), { recursive: true });
+for (const part of ['js', 'css', 'index.html', 'solo.html']) await cp(new URL(`sympathy/${part}`, root), new URL(`${SYMPATHY}/${part}`, dist), { recursive: true });
+await copyKit(fileURLToPath(new URL(SYMPATHY, dist)));
+for (const page of ['host', 'play']) await cp(new URL(`sympathy/${page}.html`, root), new URL(`_pages/${SYMPATHY}/${page}.html`, dist));

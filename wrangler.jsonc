@@ -8,7 +8,9 @@
     { "pattern": "games.metacreative.space/denki-isu", "zone_name": "metacreative.space" },
     { "pattern": "games.metacreative.space/denki-isu/*", "zone_name": "metacreative.space" },
     { "pattern": "games.metacreative.space/yokubari", "zone_name": "metacreative.space" },
-    { "pattern": "games.metacreative.space/yokubari/*", "zone_name": "metacreative.space" }
+    { "pattern": "games.metacreative.space/yokubari/*", "zone_name": "metacreative.space" },
+    { "pattern": "games.metacreative.space/sympathy", "zone_name": "metacreative.space" },
+    { "pattern": "games.metacreative.space/sympathy/*", "zone_name": "metacreative.space" }
   ],
   // 確認用に https://denki-isu.<アカウントのサブドメイン>.workers.dev でも開けるようにする
   "workers_dev": true,
@@ -16,12 +18,14 @@
   "assets": { "directory": "./dist", "binding": "ASSETS" },
   "durable_objects": { "bindings": [
     { "name": "ROOM", "class_name": "Room" },
-    { "name": "ELEVATOR_ROOM", "class_name": "ElevatorRoom" }
+    { "name": "ELEVATOR_ROOM", "class_name": "ElevatorRoom" },
+    { "name": "SYMPATHY_ROOM", "class_name": "SympathyRoom" }
   ] },
   // 無料プランで使えるのは SQLite 方式（new_sqlite_classes）だけ
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
-    { "tag": "v2", "new_sqlite_classes": ["ElevatorRoom"] }
+    { "tag": "v2", "new_sqlite_classes": ["ElevatorRoom"] },
+    { "tag": "v3", "new_sqlite_classes": ["SympathyRoom"] }
   ],
   "observability": { "enabled": true }
 }
