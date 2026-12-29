@@ -7,6 +7,8 @@ import { Countdown, esc, plate, render, scoresOf } from './ui.js';
 const recall = () => { try { return localStorage.getItem('party_box_player_name'); } catch { return ''; } };
 const remember = (name) => { try { localStorage.setItem('party_box_player_name', name); } catch { /* 保存できなくても遊べる */ } };
 
+const GUEST = 'ゲスト'; // まだ名前を入れていない人
+
 /**
  * @param {{ connect: (handlers) => {send: Function}, me: string, solo?: boolean, invite?: {url: string, qr: string} }} options
  *   invite: 親機なしのとき、相手を呼ぶために見せるアドレスとQRコード（SVG）
@@ -21,6 +23,7 @@ export function startPlayer({ connect, me, solo = false, invite = null }) {
   let decided = false;     // 先攻の発表が終わったか
   let joining = false;
   let copied = false;
+  let entered = false;     // 自動の参加をもう済ませたか
   let lastPhase = null;
 
   const sounds = new Sounds();
@@ -46,9 +49,10 @@ export function startPlayer({ connect, me, solo = false, invite = null }) {
     onStatus: (ok) => { $('offline').hidden = ok; if (!ok) joining = false; },
     onState: (next) => {
       state = next;
-      const entered = state.phase !== lastPhase;
+      const changed = state.phase !== lastPhase;
       lastPhase = state.phase;
-      if (entered) onEnter();
+      if (changed) onEnter();
+      enterDuel();
       director.update(state, { showTrap: role() === 'defender' });
       countdown.set(state.game_state);
       draw();
@@ -58,6 +62,13 @@ export function startPlayer({ connect, me, solo = false, invite = null }) {
   const duo = () => !solo && !state.host_client_id; // 親機なし。スマホだけで進める
   const online = () => Object.values(state.players).filter((p) => p.is_connected);
   const role = () => state?.game_state?.viewer_role ?? null;
+
+  /** 対戦モードは、名前を聞く前に部屋へ入れてQRコードを出す。名前は相手が来てから入れる。 */
+  function enterDuel() {
+    if (entered || !duo() || state.phase !== 'LOBBY') return;
+    entered = true;
+    if (!state.players[me] && online().length < 2) net.send('JOIN', { name: recall() || GUEST });
+  }
 
   function onEnter() {
     const gs = state.game_state;
@@ -97,8 +108,19 @@ export function startPlayer({ connect, me, solo = false, invite = null }) {
       ...p, role: state.phase === 'GAME_OVER' ? '' : p.id === gs.attacker_id ? 'sitting' : 'trapping',
     })).join('') : '');
     stage?.setPickable(picking(), state.phase === 'DEFENSE_SELECT' ? '仕掛ける' : '座る');
-    render(panel, view() + absent());
+    draft(() => render(panel, view() + absent()));
     document.body.dataset.tone = tone();
+  }
+
+  /** 描き直しても、入力中の名前とカーソルを残す。 */
+  function draft(redraw) {
+    const before = $('name');
+    const value = before?.value, focused = before && before === document.activeElement;
+    redraw();
+    const after = $('name');
+    if (!before || !after || after === before) return;
+    after.value = value;
+    if (focused) after.focus();
   }
 
   function tone() {
@@ -121,11 +143,10 @@ export function startPlayer({ connect, me, solo = false, invite = null }) {
     }
     if (!state.players[me]) {
       if (gs || online().length >= 2) return say('観戦中', gs ? 'このまま2人の対戦を見られます。' : 'この部屋は2人そろっています。始まるとここで見られます。');
-      const saved = esc(recall() || '');
-      return `<form id="join"><label for="name">あなたの名前</label>
-        <input id="name" name="name" maxlength="10" autocomplete="nickname" value="${saved}" placeholder="例：カイ" required>
-        <button class="btn btn-main" ${joining ? 'disabled' : ''}>${joining ? '参加しています…' : '参加する'}</button></form>`;
+      return duo() ? say('部屋を用意しています…') : partyForm();
     }
+    // 親機がつながる前に入った人には、つながってから名前を聞く
+    if (state.phase === 'LOBBY' && !duo() && state.players[me].name === GUEST) return partyForm();
     if (state.phase === 'LOBBY') return duo() ? duoLobby() : say('参加できました', '大きい画面で「ゲームを始める」を押すと始まります。');
     if (!gs || role() === null) return say('いま対戦中です', '次のゲームが始まるまでお待ちください。');
 
@@ -167,11 +188,23 @@ export function startPlayer({ connect, me, solo = false, invite = null }) {
     return '';
   }
 
+  const nameField = (required) => `<label for="name">あなたの名前${required ? '' : '<small>（なくてもOK）</small>'}</label>
+    <input id="name" name="name" maxlength="10" autocomplete="nickname" value="${esc(recall() || '')}" placeholder="例：カイ" ${required ? 'required' : ''}>`;
+
+  const partyForm = () => `<form>${nameField(true)}
+    <button class="btn btn-main" ${joining ? 'disabled' : ''}>${joining ? '参加しています…' : '参加する'}</button></form>`;
+
   function duoLobby() {
     const foe = online().find((p) => p.player_id !== me);
-    if (foe) return say(`${esc(foe.name)}と対戦`, 'スマホの画面は、おたがいに見せないように。', readyButton('準備OK'));
+    const ready = state.config.ready ?? [];
+    if (foe) {
+      const title = foe.name === GUEST ? '相手が来ました！' : `${esc(foe.name)}と対戦`;
+      if (ready.includes(me)) return say(title, 'スマホの画面は、おたがいに見せないように。', readyButton());
+      return `<h1>${title}</h1>${ready.length ? '<p><strong>相手は準備できています</strong></p>' : ''}
+        <form>${nameField(false)}<button class="btn btn-main">準備OK</button></form>`;
+    }
     const canSend = navigator.share || navigator.clipboard;
-    return say('相手を呼ぶ', '相手のスマホで読み取ってもらってください。',
+    return say('相手に読んでもらう', '相手のスマホのカメラでこのQRコードを読むと、対戦相手としてつながります。',
       `<div class="qr" role="img" aria-label="参加用のQRコード">${invite.qr}</div>${canSend ? button('invite', copied ? 'リンクをコピーしました' : 'リンクを送る', 'sub') : ''}`);
   }
 
@@ -205,8 +238,13 @@ export function startPlayer({ connect, me, solo = false, invite = null }) {
   panel.addEventListener('submit', (event) => {
     event.preventDefault();
     const name = new FormData(event.target).get('name').trim();
+    if (name) remember(name);
+    if (duo()) {
+      net.send('JOIN', { name: name || `${Object.keys(state.players).indexOf(me) + 1}P` });
+      net.send('READY');
+      return;
+    }
     if (!name) return;
-    remember(name);
     joining = net.send('JOIN', { name });
     draw();
   });
