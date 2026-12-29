@@ -11,7 +11,7 @@ import {
   LineSegments, MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera, Points, RingGeometry, Scene,
   ShaderMaterial, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3, WebGLRenderer,
   WebGLRenderTarget, mergeGeometries, EffectComposer, RenderPass, UnrealBloomPass, OutputPass,
-} from './vendor/three.js';
+} from '../../framework/kit/3d/three.js';
 
 const RING = 5;            // 椅子の輪の半径
 const SEAT_HIP = 0.86;     // 座ったときの腰の高さ

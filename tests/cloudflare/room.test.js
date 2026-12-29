@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { devServer } from './server.js';
+import { devServer } from 'party-box/dev-server';
 
 const server = devServer(8799, 'denki-isu');
 const { open } = server;

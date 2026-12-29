@@ -7,10 +7,10 @@
 import {
   BoxGeometry, CanvasTexture, Color, CylinderGeometry, Group, MathUtils, Mesh, MeshBasicMaterial,
   PlaneGeometry, PointLight, RepeatWrapping, RoundedBoxGeometry, SRGBColorSpace, SphereGeometry, TorusGeometry, Vector3,
-} from '../../static/js/vendor/three.js';
-import { esc } from '../../static/js/shared.js';
-import { Character, GOLD, angleTo, damp, goldBar, paint, rand } from './models.js';
-import { View, reducedMotion, tryCreate } from './view.js';
+} from '../../static/framework/kit/3d/three.js';
+import { esc } from '../../static/framework/kit/ui.js';
+import { Character, GOLD, angleTo, goldBar, paint } from './models.js';
+import { View, damp, rand, reducedMotion, tryCreate } from '../../static/framework/kit/3d/view.js';
 
 const SLOT = 1.34;        // 1人分の幅
 const CAGE_H = 4.0;       // かごの高さ

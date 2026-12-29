@@ -1,7 +1,7 @@
 /** スマホの手元に出す、自分のキャラクター1人だけの小さな舞台。 */
-import { CylinderGeometry, MathUtils, Mesh, Vector3 } from '../../static/js/vendor/three.js';
-import { Character, GOLD, damp, paint } from './models.js';
-import { View, tryCreate } from './view.js';
+import { CylinderGeometry, MathUtils, Mesh, Vector3 } from '../../static/framework/kit/3d/three.js';
+import { Character, GOLD, paint } from './models.js';
+import { View, damp, tryCreate } from '../../static/framework/kit/3d/view.js';
 
 export class Figure extends View {
   constructor(host) {

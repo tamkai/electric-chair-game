@@ -1,23 +1,19 @@
 /** 親機。みんなで見る大きい画面。 */
-import { RoomConnection, basePath } from '../../static/js/connection.js';
-import { esc, render } from '../../static/js/shared.js';
-import qrcode from '../../static/js/vendor/qrcode.js';
+import { RoomConnection, joinUrl, newHostId, qrSvg } from '../../static/framework/kit/room.js';
+import { esc, render } from '../../static/framework/kit/ui.js';
 import { castOf } from './cast.js';
 import { MAX_PLAYERS, MIN_PLAYERS, isCpu } from './rules.js';
 import { Show } from './show.js';
 
 export function startHost({ roomId }) {
   const $ = (id) => document.getElementById(id);
-  const joinUrl = `${location.origin}${basePath()}/play/${roomId}`;
-  const qr = qrcode(0, 'M');
-  qr.addData(joinUrl);
-  qr.make();
-  $('qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
-  $('join-url').textContent = joinUrl.replace(/^https?:\/\//, '');
+  const url = joinUrl(roomId);
+  $('qr').innerHTML = qrSvg(url);
+  $('join-url').textContent = url.replace(/^https?:\/\//, '');
 
   let state = null, lastPhase = null, auto = null;
   const show = new Show({ send: (type) => net.send(type), lobbySide: 0.36, lobbyTop: 0.32, stageOptions: { inset: { top: 0.2, bottom: 0.2 } } });
-  const net = new RoomConnection(roomId, 'HOST-' + Math.random().toString(36).slice(2, 11), {
+  const net = new RoomConnection(roomId, newHostId(), {
     onStatus: (ok) => { $('offline').hidden = ok; },
     onState: (next) => {
       state = next;

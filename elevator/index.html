@@ -21,10 +21,8 @@
     <script type="module">
         import { CAST } from './elevator/js/cast.js';
         import { createElevator } from './elevator/js/stage.js';
-        const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 読み間違えやすい文字は使わない
-        document.getElementById('open').addEventListener('click', () => {
-            location.href = 'host/' + Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => letters[n % letters.length]).join('');
-        });
+        import { newRoomId } from './static/framework/kit/room.js';
+        document.getElementById('open').addEventListener('click', () => { location.href = 'host/' + newRoomId(); });
         const stage = createElevator(document.getElementById('stage'), { inset: { top: 0.04, bottom: 0.04 } });
         stage?.lineUp(CAST.map((c) => ({ id: c.id, name: c.name, char: c.id })));
     </script>

@@ -1,17 +1,12 @@
 /** スマホの操作画面。 */
-import { RoomConnection } from '../../static/js/connection.js';
-import { Countdown, esc, render } from '../../static/js/shared.js';
+import { RoomConnection, saveName, savedName, store } from '../../static/framework/kit/room.js';
+import { Countdown, esc, render, renderForm } from '../../static/framework/kit/ui.js';
 import { CAST } from './cast.js';
 import { button, castGrid, chooseView, finalView, gainNote, say } from './controls.js';
 import { createFigure } from './figure.js';
 import { MAX_PICK } from './rules.js';
 import { signed } from './show.js';
-import { portraits } from './view.js';
-
-const store = {
-  get(key) { try { return localStorage.getItem(key); } catch { return null; } },
-  set(key, value) { try { localStorage.setItem(key, value); } catch { /* 保存できなくても遊べる */ } },
-};
+import { portraits } from './portraits.js';
 
 export function startPlayer({ roomId, me }) {
   const $ = (id) => document.getElementById(id);
@@ -68,10 +63,7 @@ export function startPlayer({ roomId, me }) {
     document.body.dataset.tone = state.phase === 'RESULT' && player ? (gs.result.gains[me] < 0 ? 'fell' : 'safe') : '';
     render($('hud'), player ? `<span>${gs.floor}階</span><b>${String(player.score).replace('-', '−')}<small>点</small></b>` : '');
 
-    const before = $('name'), value = before?.value, focused = before && before === document.activeElement;
-    render(panel, view(gs, player) + alone());
-    const after = $('name');
-    if (after && before && after !== before) { after.value = value; if (focused) after.focus(); } // 入力中の名前を残す
+    renderForm(panel, view(gs, player) + alone());
   }
 
   function pose(gs) {
@@ -106,7 +98,7 @@ export function startPlayer({ roomId, me }) {
 
   const joinForm = () => `<form>${castGrid(char, taken(), photos)}
     <label for="name">名前</label>
-    <div class="row"><input id="name" name="name" maxlength="10" autocomplete="nickname" required placeholder="例：カイ" value="${esc(store.get('party_box_player_name') ?? '')}">
+    <div class="row"><input id="name" name="name" maxlength="10" autocomplete="nickname" required placeholder="例：カイ" value="${esc(savedName())}">
     <button class="btn btn-main">${joined() ? '決定' : '参加する'}</button></div></form>`;
 
   const alone = () => (state.host_client_id ? '' : '<p class="notice">大きい画面（親機）が開いていません。親機を開き直すと続けられます。</p>');
@@ -115,7 +107,7 @@ export function startPlayer({ roomId, me }) {
     event.preventDefault();
     const name = new FormData(event.target).get('name').trim();
     if (!name) return;
-    store.set('party_box_player_name', name);
+    saveName(name);
     store.set('yokubari_char', char);
     editing = false;
     net.send('JOIN', { name, char });

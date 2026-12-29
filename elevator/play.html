@@ -17,12 +17,8 @@
 
     <script type="module">
         import { startPlayer } from '../elevator/js/player.js';
-        const KEY = 'party_box_client_id';
-        let me;
-        try { me = localStorage.getItem(KEY); } catch { /* 保存できなくても遊べる */ }
-        me ||= 'P-' + crypto.getRandomValues(new Uint32Array(2)).join('');
-        try { localStorage.setItem(KEY, me); } catch { /* 同上 */ }
-        startPlayer({ roomId: location.pathname.split('/').pop(), me });
+        import { myId, roomIdFromPath } from '../static/framework/kit/room.js';
+        startPlayer({ roomId: roomIdFromPath(), me: myId() });
     </script>
 </body>
 </html>

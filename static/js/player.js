@@ -2,10 +2,8 @@
 import { createStage } from './stage.js';
 import { Director } from './director.js';
 import { Sounds } from './sound.js';
-import { Countdown, esc, plate, render, scoresOf } from './ui.js';
-
-const recall = () => { try { return localStorage.getItem('party_box_player_name'); } catch { return ''; } };
-const remember = (name) => { try { localStorage.setItem('party_box_player_name', name); } catch { /* 保存できなくても遊べる */ } };
+import { Countdown, esc, plate, render, renderForm, scoresOf } from './ui.js';
+import { saveName, savedName } from '../../framework/kit/room.js';
 
 const GUEST = 'ゲスト'; // まだ名前を入れていない人
 
@@ -67,7 +65,7 @@ export function startPlayer({ connect, me, solo = false, invite = null }) {
   function enterDuel() {
     if (entered || !duo() || state.phase !== 'LOBBY') return;
     entered = true;
-    if (!state.players[me] && online().length < 2) net.send('JOIN', { name: recall() || GUEST });
+    if (!state.players[me] && online().length < 2) net.send('JOIN', { name: savedName() || GUEST });
   }
 
   function onEnter() {
@@ -108,19 +106,8 @@ export function startPlayer({ connect, me, solo = false, invite = null }) {
       ...p, role: state.phase === 'GAME_OVER' ? '' : p.id === gs.attacker_id ? 'sitting' : 'trapping',
     })).join('') : '');
     stage?.setPickable(picking(), state.phase === 'DEFENSE_SELECT' ? '仕掛ける' : '座る');
-    draft(() => render(panel, view() + absent()));
+    renderForm(panel, view() + absent());
     document.body.dataset.tone = tone();
-  }
-
-  /** 描き直しても、入力中の名前とカーソルを残す。 */
-  function draft(redraw) {
-    const before = $('name');
-    const value = before?.value, focused = before && before === document.activeElement;
-    redraw();
-    const after = $('name');
-    if (!before || !after || after === before) return;
-    after.value = value;
-    if (focused) after.focus();
   }
 
   function tone() {
@@ -189,7 +176,7 @@ export function startPlayer({ connect, me, solo = false, invite = null }) {
   }
 
   const nameField = (required) => `<label for="name">あなたの名前${required ? '' : '<small>（なくてもOK）</small>'}</label>
-    <input id="name" name="name" maxlength="10" autocomplete="nickname" value="${esc(recall() || '')}" placeholder="例：カイ" ${required ? 'required' : ''}>`;
+    <input id="name" name="name" maxlength="10" autocomplete="nickname" value="${esc(savedName())}" placeholder="例：カイ" ${required ? 'required' : ''}>`;
 
   const partyForm = () => `<form>${nameField(true)}
     <button class="btn btn-main" ${joining ? 'disabled' : ''}>${joining ? '参加しています…' : '参加する'}</button></form>`;
@@ -238,7 +225,7 @@ export function startPlayer({ connect, me, solo = false, invite = null }) {
   panel.addEventListener('submit', (event) => {
     event.preventDefault();
     const name = new FormData(event.target).get('name').trim();
-    if (name) remember(name);
+    if (name) saveName(name);
     if (duo()) {
       net.send('JOIN', { name: name || `${Object.keys(state.players).indexOf(me) + 1}P` });
       net.send('READY');

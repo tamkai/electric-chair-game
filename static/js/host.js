@@ -1,11 +1,10 @@
 /** みんなで見る大きい画面。操作は「始める」「次へ」だけ。 */
 import { createStage } from './stage.js';
 import { Director } from './director.js';
-import { RoomConnection, basePath } from './connection.js';
+import { RoomConnection, joinUrl, newHostId, qrSvg } from '../../framework/kit/room.js';
 import { Sounds } from './sound.js';
 import { Countdown, esc, plate, render, scoresOf } from './ui.js';
 import { reason } from './player.js';
-import qrcode from './vendor/qrcode.js';
 
 const PACES = [
   { id: 'fast', label: 'サクサク', defense: 30, attack: 30 },
@@ -17,14 +16,9 @@ export function startHost({ roomId, localIp }) {
   const $ = (id) => document.getElementById(id);
   let state = null, shown = null, reveal = 'done', lastPhase = null, decided = false, auto = null;
 
-  // 手元のPCで開いているときは、スマホから届くアドレスをQRコードにする
-  const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
-  const joinUrl = `${location.protocol}//${isLocal ? `${localIp}${location.port ? ':' + location.port : ''}` : location.host}${basePath()}/play/${roomId}`;
-  const qr = qrcode(0, 'M');
-  qr.addData(joinUrl);
-  qr.make();
-  $('qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
-  $('join-url').textContent = joinUrl.replace(/^https?:\/\//, '');
+  const url = joinUrl(roomId, { localIp });
+  $('qr').innerHTML = qrSvg(url);
+  $('join-url').textContent = url.replace(/^https?:\/\//, '');
 
   const sounds = new Sounds();
   const stage = createStage($('stage'), { tilt: 33, inset: { top: 0.17, bottom: 0.14 } });
@@ -40,7 +34,7 @@ export function startHost({ roomId, localIp }) {
     if (step === 'done' && gs.winner_id) after(4, 'NEXT_ROUND');
     draw();
   });
-  const net = new RoomConnection(roomId, 'HOST-' + Math.random().toString(36).slice(2, 11), {
+  const net = new RoomConnection(roomId, newHostId(), {
     onStatus: (ok) => { $('offline').hidden = ok; },
     onState: (next) => {
       state = next;
