@@ -6,7 +6,8 @@
 - **対戦モード**：スマホ2台だけで遊びます。親機はいりません。片方が部屋をつくり、相手がQRコードを読み取って、2人とも「準備OK」を押すと始まります
 - **パーティーモード**：iPadやPCを親機にして、観客も一緒に楽しみます
 
-土台は [party-box-framework](https://github.com/tamkai/party-box-framework) です。
+部屋、QRコード、再接続、同期、3Dの土台は [party-box-framework](https://github.com/tamkai/party-box-framework) にあります。
+版を固定して使っているので、土台を直してもこのゲームは変わりません。上げるときは `package.json` と `requirements.txt` を同じ番号にします。
 
 ## 動かす
 
@@ -24,7 +25,6 @@
 | `stage.js` | three.js の3D舞台。イス、キャラクター、稲妻、カメラ。ルールは知らない |
 | `director.js` | ゲームの状態を舞台への演出に変える。どの画面も共通 |
 | `host.js` / `player.js` | 大きい画面 / スマホの操作 |
-| `connection.js` | 部屋への接続と自動再接続 |
 | `local-game.js` | ひとり用の進行とCPU |
 | `rules.js` | ひとり用と Cloudflare 版が使うルール。`game/engine.py` と同じルールなので、変えるときは両方直す |
 
@@ -38,9 +38,8 @@
 
 | ファイル | 役割 |
 |---|---|
-| `cloudflare/worker.js` | 入口。画面の配信と、部屋への振り分け |
-| `cloudflare/base-room.js` | 部屋1つ分のサーバー（Durable Object）の土台。接続と保存 |
-| `cloudflare/room.js` / `elevator-room.js` | 電気椅子 / 欲ばりエレベーターの部屋 |
+| `cloudflare/worker.js` | 入口。どのアドレスをどの部屋に渡すか |
+| `cloudflare/room.js` / `elevator-room.js` | 電気椅子 / 欲ばりエレベーターの部屋。接続と保存は土台にある |
 | `cloudflare/build.mjs` | `templates/` と `static/` から配信用の `dist/` を作る。自動で動く |
 
     npm install
@@ -63,12 +62,10 @@
 |---|---|
 | `rules.js` / `cast.js` | ルールとCPU / キャラクターの一覧 |
 | `models.js` | キャラクターと金塊の形。追加するときは `cast.js` とここに足す |
-| `view.js` / `stage.js` / `figure.js` | 3Dの土台 / 親機のエレベーター / スマホの自分のキャラクター |
+| `stage.js` / `figure.js` / `portraits.js` | 親機のエレベーター / スマホの自分のキャラクター / 全員の顔写真 |
 | `show.js` | ゲームの状態を演出・文字・音に変える。親機とひとり用が共用 |
 | `host.js` / `player.js` / `solo.js` | 親機 / スマホ / ひとり用の画面 |
 | `sound.js` | 効果音。音のファイルは使わず合成する |
-
-部屋の接続と保存は `cloudflare/base-room.js`、画面の小さな部品は `static/js/shared.js` を2つのゲームで共用しています。
 
 ## テスト
 

@@ -1,8 +1,8 @@
 /** ホストとスマホで共通の表示部品。 */
 import { PLAYER_COLORS } from './stage.js';
-import { esc } from './shared.js';
+import { esc } from '../../framework/kit/ui.js';
 
-export { Countdown, esc, render } from './shared.js';
+export { Countdown, esc, render, renderForm } from '../../framework/kit/ui.js';
 export const css = (color) => `#${color.getHexString()}`;
 
 export const WIN_SCORE = 40;

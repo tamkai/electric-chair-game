@@ -1,5 +1,5 @@
 /** 欲ばりエレベーターの部屋。進行役の親機が1台いる前提で動く。 */
-import { BaseRoom, isHost } from './base-room.js';
+import { BaseRoom, isHost } from 'party-box/room';
 import { CAST } from '../elevator/js/cast.js';
 import { MAX_PLAYERS, MIN_PLAYERS, advanceIfReady, cpuFinal, cpuPick, cpuSay, isCpu, newGame, play, viewFor } from '../elevator/js/rules.js';
 

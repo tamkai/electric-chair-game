@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { devServer } from './server.js';
+import { devServer } from 'party-box/dev-server';
 
 const server = devServer(8798, 'yokubari');
 const { open } = server;
@@ -16,7 +16,7 @@ const enter = async (room, id, char) => {
 };
 
 test('画面が開く', async () => {
-  for (const path of ['/', '/host/AAA', '/play/AAA', '/elevator/solo.html', '/elevator/js/show.js', '/static/js/vendor/three.js']) {
+  for (const path of ['/', '/host/AAA', '/play/AAA', '/elevator/solo.html', '/elevator/js/show.js', '/static/framework/kit/3d/three.js']) {
     assert.equal((await fetch(`http://${server.host}${path}`)).status, 200, path);
   }
 });

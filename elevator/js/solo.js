@@ -1,5 +1,5 @@
 /** ひとり用の画面。大きい画面の演出と、手元の操作を1つにまとめたもの。 */
-import { render } from '../../static/js/shared.js';
+import { render } from '../../static/framework/kit/ui.js';
 import { CAST } from './cast.js';
 import { button, castGrid, chooseView, finalView, gainNote, say } from './controls.js';
 import { LocalGame } from './local-game.js';

@@ -1,12 +1,12 @@
 /**
  * ゲームの状態を、舞台の演出・文字・音に変える。親機とひとり用の画面が共用する。
  */
-import { Countdown, esc, render } from '../../static/js/shared.js';
+import { Countdown, esc, render } from '../../static/framework/kit/ui.js';
 import { SAYS, SILENT, castOf } from './cast.js';
 import { FLOORS, KING_BONUS, UNDERDOG_BONUS } from './rules.js';
 import { Sounds } from './sound.js';
 import { createElevator } from './stage.js';
-import { portraits } from './view.js';
+import { portraits } from './portraits.js';
 
 export const signed = (n) => (n > 0 ? `+${n}` : `−${Math.abs(n)}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

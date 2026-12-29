@@ -1,5 +1,5 @@
-/** 電気椅子ゲームの部屋。接続や保存は base-room.js にある。 */
-import { BaseRoom, isHost } from './base-room.js';
+/** 電気椅子ゲームの部屋。接続や保存は土台（party-box）にある。 */
+import { BaseRoom, isHost } from 'party-box/room';
 import { newGame, play, viewFor } from '../static/js/rules.js';
 
 const SECONDS = { min: 5, max: 600 };

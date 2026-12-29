@@ -1,5 +1,5 @@
 /** 手元の操作部品。スマホとひとり用の画面が共用する。 */
-import { esc } from '../../static/js/shared.js';
+import { esc } from '../../static/framework/kit/ui.js';
 import { CAST, SAYS, SILENT, castOf } from './cast.js';
 import { MAX_PICK, UNDERDOG_BONUS } from './rules.js';
 

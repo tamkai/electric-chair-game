@@ -1,5 +1,5 @@
-# Party Box Framework
-party-box @ git+https://github.com/tamkai/party-box-framework.git
+# 土台（部屋・QR・接続・3D）。版を固定する。上げるときは package.json の party-box も同じ番号にする
+party-box @ git+https://github.com/tamkai/party-box-framework.git@95492ab495579990ca207decb967c0491962b064
 
 # ローカル開発用（上の行をコメントアウトして下を有効化）
 # party-box @ file://../..

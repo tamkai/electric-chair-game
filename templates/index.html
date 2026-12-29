@@ -20,12 +20,9 @@
         </div>
         <a href="static/game/solo.html">ひとりで試す（CPU対戦）</a>
     </main>
-    <script>
-        document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => {
-            const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 読み間違えやすい文字は使わない
-            const id = Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => letters[n % letters.length]).join('');
-            location.href = b.dataset.open + id;
-        }));
+    <script type="module">
+        import { newRoomId } from './static/framework/kit/room.js';
+        document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => { location.href = b.dataset.open + newRoomId(); }));
     </script>
 </body>
 </html>

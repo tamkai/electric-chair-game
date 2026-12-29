@@ -38,7 +38,8 @@
 
     <script type="module">
         import { startHost } from '../elevator/js/host.js';
-        startHost({ roomId: location.pathname.split('/').pop() });
+        import { roomIdFromPath } from '../static/framework/kit/room.js';
+        startHost({ roomId: roomIdFromPath() });
     </script>
 </body>
 </html>

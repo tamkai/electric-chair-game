@@ -5,11 +5,9 @@
 import {
   CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, MathUtils, Mesh,
   MeshStandardMaterial, RoundedBoxGeometry, SphereGeometry, TorusGeometry, Vector2,
-} from '../../static/js/vendor/three.js';
+} from '../../static/framework/kit/3d/three.js';
+import { damp, rand } from '../../static/framework/kit/3d/view.js';
 import { castOf } from './cast.js';
-
-export const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
-export const rand = (a, b) => a + Math.random() * (b - a);
 
 const materials = new Map();
 /** 同じ色と質感の素材は使い回す。 */
