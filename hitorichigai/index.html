@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>ひとりちがい</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=RocknRoll+One&display=swap" rel="stylesheet">
+    <link href="css/hitorichigai.css" rel="stylesheet">
+</head>
+<body class="entry">
+    <main>
+        <h1 class="logo">ひとり<i>ち</i>がい</h1>
+        <ul class="rope" id="rope" style="--n:5"></ul>
+        <p>全員に同じ言葉を配ります。でも、1人だけ少し違います。話し合って見つけ出す、3〜10人のワードウルフです。</p>
+        <button type="button" class="btn btn-main" id="open">みんなで遊ぶ<small>iPadやPCを大きい画面にして、スマホで参加</small></button>
+        <a class="btn btn-sub" href="solo.html">ひとりで試す（CPUと）</a>
+    </main>
+    <script type="module">
+        import { sock } from './js/sock.js';
+        import { newRoomId } from './static/framework/kit/room.js';
+        const words = ['うどん', 'うどん', 'うどん', 'そば', 'うどん'];
+        document.getElementById('rope').innerHTML = words.map((w, i) => `<li><div class="hang">${sock(i + 1, w === 'そば' ? 'gasp' : 'idle')}</div><div class="under"><q class="new">${w}</q></div></li>`).join('');
+        document.getElementById('open').addEventListener('click', () => { location.href = 'host/' + newRoomId(); });
+    </script>
+</body>
+</html>

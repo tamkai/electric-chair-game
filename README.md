@@ -126,6 +126,26 @@
 | `local-room.js` | ひとり用（`solo.html`）の部屋。通信しない |
 | `drawing.js` / `sound.js` / `timing.js` | 座布団の人とお題の板 / 効果音 / 発表の順番 |
 
+## ひとりちがい（ワードウルフ）
+
+全員に同じ言葉を配りますが、1人だけ少し違います。話し合ってその1人を見つける、3〜10人のゲームです。親機（iPadやPC）を囲んで遊びます。以前の [sympathy-game](https://github.com/tamkai/sympathy-game) の「ワードウルフ」を作り直したものです。3Dは使いません。
+
+- 自分が「違う1人」かどうかは、本人にも分からない
+- 話し合いは3分（2分、5分にも変えられる）。口で話すほか、ひとことを書いて大きい画面に出せる
+- 違う1人が、単独でいちばん多く票を集めたら見つかる。票が割れたら逃げ切り
+- 見つかっても、みんなの言葉を当てたら逆転。かなの違いは自動で許し、書き方の違いは親機で「当たりにする」を押す
+- 見つけたらみんなに1点、逆転は2点、逃げ切りは3点。3回戦（1回、5回にも変えられる）で点の高い人が優勝
+
+`npm run dev` のあと `http://localhost:8787/hitorichigai/` を開きます。公開先は `games.metacreative.space/hitorichigai` です。
+
+| ファイル（`hitorichigai/js/`） | 役割 |
+|---|---|
+| `game.js` | ルール。Cloudflare の部屋（`cloudflare/hitorichigai-room.js`）と、ひとり用の両方が使う |
+| `topics.js` | お題の組と、CPUの発言、話のきっかけ。お題を足すときはここだけ |
+| `host.js` / `player.js` | 親機 / スマホの画面 |
+| `local-room.js` | ひとり用（`solo.html`）の部屋。通信しない |
+| `sock.js` / `sound.js` / `timing.js` | 靴下のキャラクターと言葉の札 / 効果音 / 発表の順番 |
+
 ## テスト
 
     pip install pytest

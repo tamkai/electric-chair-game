@@ -58,3 +58,10 @@ await mkdir(new URL(`_pages/${HAMARI}/`, dist), { recursive: true });
 for (const part of ['js', 'css', 'index.html', 'solo.html']) await cp(new URL(`hamari/${part}`, root), new URL(`${HAMARI}/${part}`, dist), { recursive: true });
 await copyKit(fileURLToPath(new URL(HAMARI, dist)));
 for (const page of ['host', 'play']) await cp(new URL(`hamari/${page}.html`, root), new URL(`_pages/${HAMARI}/${page}.html`, dist));
+
+// ひとりちがい。シンパシーと同じ置き方
+const HITORICHIGAI = 'hitorichigai';
+await mkdir(new URL(`_pages/${HITORICHIGAI}/`, dist), { recursive: true });
+for (const part of ['js', 'css', 'index.html', 'solo.html']) await cp(new URL(`hitorichigai/${part}`, root), new URL(`${HITORICHIGAI}/${part}`, dist), { recursive: true });
+await copyKit(fileURLToPath(new URL(HITORICHIGAI, dist)));
+for (const page of ['host', 'play']) await cp(new URL(`hitorichigai/${page}.html`, root), new URL(`_pages/${HITORICHIGAI}/${page}.html`, dist));
