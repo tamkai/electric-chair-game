@@ -13,6 +13,8 @@
     { "pattern": "games.metacreative.space/sympathy/*", "zone_name": "metacreative.space" },
     { "pattern": "games.metacreative.space/monosashi", "zone_name": "metacreative.space" },
     { "pattern": "games.metacreative.space/monosashi/*", "zone_name": "metacreative.space" },
+    { "pattern": "games.metacreative.space/hamari", "zone_name": "metacreative.space" },
+    { "pattern": "games.metacreative.space/hamari/*", "zone_name": "metacreative.space" },
     { "pattern": "games.metacreative.space/hitsuji", "zone_name": "metacreative.space" },
     { "pattern": "games.metacreative.space/hitsuji/*", "zone_name": "metacreative.space" }
   ],
@@ -25,6 +27,7 @@
     { "name": "ELEVATOR_ROOM", "class_name": "ElevatorRoom" },
     { "name": "SYMPATHY_ROOM", "class_name": "SympathyRoom" },
     { "name": "MONOSASHI_ROOM", "class_name": "MonosashiRoom" },
+    { "name": "HAMARI_ROOM", "class_name": "HamariRoom" },
     { "name": "HITSUJI_ROOM", "class_name": "HitsujiRoom" }
   ] },
   // 無料プランで使えるのは SQLite 方式（new_sqlite_classes）だけ
@@ -33,7 +36,8 @@
     { "tag": "v2", "new_sqlite_classes": ["ElevatorRoom"] },
     { "tag": "v3", "new_sqlite_classes": ["SympathyRoom"] },
     { "tag": "v4", "new_sqlite_classes": ["MonosashiRoom"] },
-    { "tag": "v5", "new_sqlite_classes": ["HitsujiRoom"] }
+    { "tag": "v5", "new_sqlite_classes": ["HamariRoom"] },
+    { "tag": "v6", "new_sqlite_classes": ["HitsujiRoom"] }
   ],
   "observability": { "enabled": true }
 }
