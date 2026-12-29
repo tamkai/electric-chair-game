@@ -1,5 +1,5 @@
 /** 名前・ことば・ネコの色。決まったら、ここと index.html・play.html の <title> だけを変える。 */
-export const TITLE = '次の箱';
+export const TITLE = 'ねこだまし';
 export const SAY = { fish: 'ごちそうだよ', bomb: 'ドカンだよ' };
 export const CPU_NAME = 'クロ';
 /** 使うネコ（絵は cats.js）。向かいに座るのは、今はクロだけ。ほかの猫がいることは、画面のどこにも出さない */

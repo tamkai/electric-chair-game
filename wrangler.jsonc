@@ -19,8 +19,8 @@
     { "pattern": "games.metacreative.space/hitorichigai/*", "zone_name": "metacreative.space" },
     { "pattern": "games.metacreative.space/hitsuji", "zone_name": "metacreative.space" },
     { "pattern": "games.metacreative.space/hitsuji/*", "zone_name": "metacreative.space" },
-    { "pattern": "games.metacreative.space/hako", "zone_name": "metacreative.space" },
-    { "pattern": "games.metacreative.space/hako/*", "zone_name": "metacreative.space" }
+    { "pattern": "games.metacreative.space/nekodamashi", "zone_name": "metacreative.space" },
+    { "pattern": "games.metacreative.space/nekodamashi/*", "zone_name": "metacreative.space" }
   ],
   // 確認用に https://denki-isu.<アカウントのサブドメイン>.workers.dev でも開けるようにする
   "workers_dev": true,

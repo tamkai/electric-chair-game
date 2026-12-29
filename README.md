@@ -172,10 +172,10 @@
     python -m pytest
     npm test    # Cloudflare 版
 
-## 次の箱（仮）
+## ねこだまし
 
 2人対戦の読み合いゲーム。スマホ2台、またはCPU（クロ）と遊びます。大きい画面は使いません。
-`npm run dev` のあと `http://localhost:8787/hako/` を開きます。公開先は `games.metacreative.space/hako` です。
+`npm run dev` のあと `http://localhost:8787/nekodamashi/` を開きます。公開先は `games.metacreative.space/nekodamashi` です。
 
 | ファイル（`hako/js/`） | 役割 |
 | --- | --- |

@@ -1,4 +1,4 @@
-/** 「次の箱」の部屋。進行は hako/js/match.js にあり、ここは接続とつなぐだけ。 */
+/** 「ねこだまし」の部屋。進行は hako/js/match.js にあり、ここは接続とつなぐだけ。 */
 import { BaseRoom, isHost } from 'party-box/room';
 import { handle, leave, newRoom, viewFor } from '../hako/js/match.js';
 

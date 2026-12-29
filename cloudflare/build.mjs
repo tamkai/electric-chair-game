@@ -73,8 +73,8 @@ for (const part of ['js', 'css', 'index.html', 'solo.html']) await cp(new URL(`h
 await copyKit(fileURLToPath(new URL(HITSUJI, dist)));
 for (const page of ['host', 'play']) await cp(new URL(`hitsuji/${page}.html`, root), new URL(`_pages/${HITSUJI}/${page}.html`, dist));
 
-// 次の箱（仮）。大きい画面はなく、スマホ2台だけで遊ぶ
-const HAKO = 'hako';
+// ねこだまし。大きい画面はなく、スマホ2台だけで遊ぶ
+const HAKO = 'nekodamashi';
 await mkdir(new URL(`_pages/${HAKO}/`, dist), { recursive: true });
 for (const part of ['js', 'css', 'index.html']) await cp(new URL(`hako/${part}`, root), new URL(`${HAKO}/${part}`, dist), { recursive: true });
 await copyKit(fileURLToPath(new URL(HAKO, dist)));

@@ -1,4 +1,4 @@
-/* 次の箱（試作）。地の色が、目の前の箱の危なさで変わる。 */
+/* ねこだまし（試作）。地の色が、目の前の箱の危なさで変わる。 */
 :root { --bg: #0a5f63; --deep: #0004; --paper: #fff6e4; --ink: #1c1420; --me: #ff9d3c; --you: #d9c8ff; --hot: #ff4b3e;
   --display: "Reggae One", "Hiragino Kaku Gothic StdN", sans-serif; --text: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif; }
 * { box-sizing: border-box; min-width: 0; margin: 0; }

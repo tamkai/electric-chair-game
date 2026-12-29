@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { devServer } from 'party-box/dev-server';
 
-const server = devServer(8809, 'hako');
+const server = devServer(8809, 'nekodamashi');
 const { open } = server;
 before(() => server.boot());
 after(async () => { await server.shutdown(); await server.clean(); });
