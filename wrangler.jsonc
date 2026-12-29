@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "denki-isu",
+  "main": "cloudflare/worker.js",
+  "compatibility_date": "2026-12-01",
+  // このパスだけを受け持つ。同じドメインのほかのページには影響しない
+  "routes": [
+    { "pattern": "games.metacreative.space/denki-isu", "zone_name": "metacreative.space" },
+    { "pattern": "games.metacreative.space/denki-isu/*", "zone_name": "metacreative.space" }
+  ],
+  // 確認用に https://denki-isu.<アカウントのサブドメイン>.workers.dev でも開けるようにする
+  "workers_dev": true,
+  "build": { "command": "node cloudflare/build.mjs" },
+  "assets": { "directory": "./dist", "binding": "ASSETS" },
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
+  // 無料プランで使えるのは SQLite 方式（new_sqlite_classes）だけ
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "observability": { "enabled": true }
+}

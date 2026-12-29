@@ -8,17 +8,17 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-    <link href="/static/game/css/game.css" rel="stylesheet">
+    <link href="static/game/css/game.css" rel="stylesheet">
 </head>
 <body class="entry">
     <div class="art" role="img" aria-label="電気椅子ゲーム。ネオンの椅子に座り、頭を抱えるキャラクター"></div>
     <main>
         <h1>電気椅子ゲーム</h1>
         <div class="modes">
-            <button type="button" class="btn btn-main" data-open="/play/">対戦モード<small>スマホ2台だけで、すぐ勝負</small></button>
-            <button type="button" class="btn btn-show" data-open="/host/">パーティーモード<small>iPadやPCに映して、観客も一緒に</small></button>
+            <button type="button" class="btn btn-main" data-open="play/">対戦モード<small>スマホ2台だけで、すぐ勝負</small></button>
+            <button type="button" class="btn btn-show" data-open="host/">パーティーモード<small>iPadやPCに映して、観客も一緒に</small></button>
         </div>
-        <a href="/static/game/solo.html">ひとりで試す（CPU対戦）</a>
+        <a href="static/game/solo.html">ひとりで試す（CPU対戦）</a>
     </main>
     <script>
         document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => {

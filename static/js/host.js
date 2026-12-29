@@ -1,7 +1,7 @@
 /** みんなで見る大きい画面。操作は「始める」「次へ」だけ。 */
 import { createStage } from './stage.js';
 import { Director } from './director.js';
-import { RoomConnection } from './connection.js';
+import { RoomConnection, basePath } from './connection.js';
 import { Sounds } from './sound.js';
 import { Countdown, esc, plate, render, scoresOf } from './ui.js';
 import { reason } from './player.js';
@@ -19,7 +19,7 @@ export function startHost({ roomId, localIp }) {
 
   // 手元のPCで開いているときは、スマホから届くアドレスをQRコードにする
   const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
-  const joinUrl = `${location.protocol}//${isLocal ? `${localIp}${location.port ? ':' + location.port : ''}` : location.host}/play/${roomId}`;
+  const joinUrl = `${location.protocol}//${isLocal ? `${localIp}${location.port ? ':' + location.port : ''}` : location.host}${basePath()}/play/${roomId}`;
   const qr = qrcode(0, 'M');
   qr.addData(joinUrl);
   qr.make();

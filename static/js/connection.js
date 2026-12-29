@@ -1,3 +1,6 @@
+/** ゲームが置かれている場所。/denki-isu/play/部屋 なら /denki-isu、直下なら空。 */
+export const basePath = () => location.pathname.replace(/\/(play|host)\/[^/]*$/, '');
+
 /** 部屋への常時接続。切れたら自動でつなぎ直す。ゲーム固有のことは知らない。 */
 export class RoomConnection {
   constructor(roomId, clientId, { onState, onStatus = () => {} }) {
@@ -12,7 +15,7 @@ export class RoomConnection {
   open() {
     clearTimeout(this.retry);
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = this.ws = new WebSocket(`${scheme}://${location.host}/ws/${encodeURIComponent(this.roomId)}/${encodeURIComponent(this.clientId)}`);
+    const ws = this.ws = new WebSocket(`${scheme}://${location.host}${basePath()}/ws/${encodeURIComponent(this.roomId)}/${encodeURIComponent(this.clientId)}`);
     ws.onopen = () => { this.tries = 0; this.onStatus(true); };
     ws.onmessage = (event) => {
       const message = JSON.parse(event.data);
