@@ -4,6 +4,7 @@ import { createWorker } from 'party-box/worker';
 export { Room } from './room.js';
 export { ElevatorRoom } from './elevator-room.js';
 export { SympathyRoom } from './sympathy-room.js';
+export { MonosashiRoom } from './monosashi-room.js';
 
 // アドレスの先頭 -> 部屋。build.mjs の置き場所と wrangler.jsonc の routes も同じ名前
-export default createWorker({ apps: { 'denki-isu': 'ROOM', yokubari: 'ELEVATOR_ROOM', sympathy: 'SYMPATHY_ROOM' }, home: 'denki-isu' });
+export default createWorker({ apps: { 'denki-isu': 'ROOM', yokubari: 'ELEVATOR_ROOM', sympathy: 'SYMPATHY_ROOM', monosashi: 'MONOSASHI_ROOM' }, home: 'denki-isu' });
