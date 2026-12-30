@@ -240,3 +240,18 @@ test('見える回だけでも遊べて、部屋の最高記録が残る。手�
   t.act('HOST', 'RESET');
   assert.deepEqual([room.course, room.best], ['open', 12]);
 });
+
+test('見える回でも、同じ相手からの依頼ばかりが続かない', () => {
+  for (const n of [4, 9]) {
+    const t = table(n, 'open'), { room } = t;
+    t.act('HOST', 'START'); t.next(TIME.first);
+    for (let i = 0; i < n * 20; i++) { t.deliver(`P-${(i % n) + 1}`); wait(0.1); }
+    let same = 0, all = 0;
+    for (let no = 1; no <= n; no++) {
+      const from = room.log.filter((l) => l.to === no).map((l) => l.from);
+      from.slice(1).forEach((f, i) => { all++; same += f === from[i]; });
+      assert.ok(new Set(from).size >= n - 2, `${n}人の${no}番に頼んだのは${new Set(from).size}人`);
+    }
+    assert.ok(same / all < 0.15, `${n}人で続いた割合 ${same / all}`);
+  }
+});

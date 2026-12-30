@@ -179,16 +179,32 @@ function issue(room, id, k, here) {
   const all = here.filter((o) => o !== id).flatMap((o) => room.shelves[o] ?? []).filter((s) => !taken.includes(s));
   const other = all.filter((s) => s !== room.past[id]);
   let list = other.length ? other : all;
-  if (room.open) { // 見える回は、手の空いている人の棚から選ぶ。待つ人を減らすため
-    const load = (s) => room.shelves[here.find((o) => room.shelves[o]?.includes(s))].filter((x) => taken.includes(x)).length;
-    const least = Math.min(...list.map(load));
-    list = list.filter((s) => load(s) === least);
-  }
+  if (room.open) list = spread(room, id, list, taken, here);
   if (!list.length) return false;
   const old = room.slips[id][k];
   if (old) room.past[id] = old.shape;
   room.slips[id][k] = { shape: list[Math.floor(Math.random() * list.length)], at: now() };
   return true;
+}
+
+/**
+ * 見える回の候補をしぼる。手の空いている人の棚を優先しつつ、同じ2人の組が続かないようにする。
+ * 送った直後の人はいつも手が空くので、「直前に自分へ送ってくれた人」を先に外す。外さないと、同じ組が最後まで続く。
+ */
+function spread(room, id, list, taken, here) {
+  const me = room.players[id].no, log = room.log.filter((l) => l.round === room.round);
+  const owners = here.filter((o) => room.shelves[o]?.some((s) => list.includes(s))).map((o) => {
+    const { no } = room.players[o];
+    return {
+      shelf: room.shelves[o],
+      again: log.findLast((l) => l.to === no)?.from === me || log.findLast((l) => l.from === me)?.to === no,
+      load: room.shelves[o].filter((s) => taken.includes(s)).length,
+      met: log.filter((l) => l.from === me && l.to === no).length,
+    };
+  });
+  const order = (a, b) => a.again - b.again || a.load - b.load || a.met - b.met;
+  const [best] = [...owners].sort(order);
+  return list.filter((s) => owners.some((o) => o.shelf.includes(s) && !order(o, best)));
 }
 
 /** 先頭の伝票を片づけ、予告の1枚目を前に出し、後ろに1枚足す。 */
