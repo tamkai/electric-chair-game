@@ -2,18 +2,19 @@
 import { qrSvg } from '../static/framework/kit/room.js';
 import { esc, render } from '../static/framework/kit/ui.js';
 import { LEVELS, MAX_PLAYERS, MIN_PLAYERS, ZONES } from './game.js';
-import { bgm, load, play } from './sound.js';
+import { audible, bgm, load, loadBgm, play, underwater } from './sound.js';
 import { SubView, colorOf, crewImage } from './sub.js';
 
 const YELL = 1500, BANNER = 2600;
 
 export function startHost({ root, connect, url = null }) {
-  root.innerHTML = '<div class="sea"></div><div class="hud" hidden><div class="depth"><b></b><span></span><i><u></u></i></div><div class="gauge"><span>浸水</span><b></b><i><u></u></i></div></div><div class="banner" role="status"></div><div class="view"></div>';
-  const [sea, hud, banner, view] = root.children;
+  root.innerHTML = '<div class="sea"></div><div class="hud" hidden><div class="depth"><b></b><span></span><i><u></u></i></div><div class="gauge"><span>浸水</span><b></b><i><u></u></i></div></div><div class="banner" role="status"></div><div class="view"></div><div class="hush" hidden>画面をタップすると、音楽が流れます</div>';
+  const [sea, hud, banner, view, hush] = root.children;
   const sub = new SubView(sea), $ = (s) => hud.querySelector(s);
-  let state = null, seen = null, yelling = new Map(), hideBanner = null, breakEnd = 0;
+  let state = null, seen = null, yelling = new Map(), hideBanner = null, breakEnd = 0, panic = false;
 
-  load(['bgm-lobby', 'bgm-voyage', 'bgm-panic', 'alarm', 'wave', 'leak', 'seal', 'bighole', 'done', 'miss', 'zone', 'win', 'sink']);
+  loadBgm(['bgm-lobby', 'bgm-deep', 'bgm-voyage', 'bgm-final', 'bgm-wave', 'bgm-panic', 'bgm-won', 'bgm-sunk']);
+  load(['alarm', 'wave', 'leak', 'seal', 'bighole', 'done', 'miss', 'zone', 'win', 'sink']);
 
   const net = connect({
     onState(next) {
@@ -61,7 +62,7 @@ export function startHost({ root, connect, url = null }) {
     sub.set({ water: phase === 'LOBBY' ? 0 : game.water, depth: phase === 'LOBBY' ? 2400 : game.depth, dir: w?.hit ? w.dir : 0 });
     root.dataset.end = phase === 'RESULT' ? (game.result.won ? 'won' : 'sunk') : '';
     root.toggleAttribute('data-danger', live && game.water >= 60);
-    bgm(phase === 'LOBBY' ? 'bgm-lobby' : phase === 'RESULT' ? null : game.water >= 60 ? 'bgm-panic' : 'bgm-voyage');
+    score(phase, game);
     hud.hidden = !game || phase === 'LOBBY' || phase === 'RESULT';
     if (game) {
       $('.depth b').textContent = `${game.depth}m`;
@@ -73,6 +74,15 @@ export function startHost({ root, connect, url = null }) {
     if (w && !w.hit) { banner.className = 'banner on wave'; render(banner, `<strong>大波が来る！</strong><span>どっちに傾ける？ 見張りの ${tag(w.lookout)} に聞け！</span>`); banner._html = null; }
     if (phase === 'RESULT' || (!w && banner.classList.contains('wave'))) banner.className = 'banner'; // 大波の途中で沈んだときも残さない
     render(view, { LOBBY: lobby, BREAK: pause, PLAY: () => '', RESULT: report }[phase]());
+  }
+
+  /** 状況に合う曲。大波、あふれそう、区間の順に決める。60%を行き来しても、すぐには戻さない。 */
+  function score(phase, game) {
+    if (phase === 'LOBBY') { panic = false; underwater(false); bgm('bgm-lobby'); return; }
+    if (phase === 'RESULT') { const { won } = game.result; panic = false; underwater(!won); bgm(won ? 'bgm-won' : 'bgm-sunk', 5.5); return; }
+    panic = game.water >= (panic ? 50 : 60);
+    underwater(false);
+    bgm(game.wave && !game.wave.hit ? 'bgm-wave' : panic ? 'bgm-panic' : ['bgm-deep', 'bgm-voyage', 'bgm-final'][game.zone]);
   }
 
   const act = (action, label, kind = 'main', extra = '') => `<button type="button" class="btn btn-${kind}" data-act="${action}" ${extra}>${label}</button>`;
@@ -101,6 +111,7 @@ export function startHost({ root, connect, url = null }) {
   }
 
   setInterval(() => {
+    hush.hidden = audible();
     const el = view.querySelector('.count');
     if (el) el.textContent = `あと${Math.max(0, Math.ceil((breakEnd - performance.now()) / 1000))}秒で装置が動く`;
   }, 200);

@@ -2,6 +2,7 @@
 import { esc } from '../static/framework/kit/ui.js';
 
 export const COLORS = ['#e2553f', '#f0b429', '#5bb8dc', '#8fbf45', '#ec8fa8', '#9a7bc4', '#ee8a35', '#3fae9c'];
+export const CHARACTERS = ['カワウソ', 'ペンギン', 'アザラシ', 'カエル', 'ブタ', 'タコ', 'タヌキ', 'カメ'];
 export const colorOf = (no) => COLORS[(no - 1) % COLORS.length];
 const img = (name) => new URL(`../img/${name}.webp`, import.meta.url).href;
 export const crewImage = (no) => img(`crew-${(no - 1) % 8 + 1}`);

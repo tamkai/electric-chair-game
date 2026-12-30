@@ -123,3 +123,20 @@ test('3つの区間を抜けると海面に出る。区間ごとに持ち場が�
   assert.ok('P-3' in game.crew);
   assert.notEqual(game.crew['P-1'].controls.map((c) => c.name).join(), names);
 });
+
+test('キャラは出航前に選べる。使っている人がいれば取れず、いない人のものなら取りかえる', () => {
+  const room = newRoom(), all = ['P-1', 'P-2', 'P-3'];
+  const send = (id, type, data = {}, here = all) => handle(room, id, type, data, { host: false, here });
+  const nos = () => all.map((id) => room.players[id]?.no);
+  send('P-1', 'JOIN', { name: 'あ', no: 6 });
+  send('P-2', 'JOIN', { name: 'い', no: 6 });
+  send('P-3', 'JOIN', { name: 'う' });
+  assert.deepEqual(nos(), [6, 1, 2]);
+  assert.equal(send('P-2', 'PICK', { no: 6 }), false);
+  for (const no of [0, 9, 1.5, '3', undefined]) assert.equal(send('P-2', 'PICK', { no }), false);
+  assert.equal(send('P-2', 'PICK', { no: 8 }), true);
+  assert.equal(send('P-3', 'PICK', { no: 6 }, ['P-2', 'P-3']), true);
+  assert.deepEqual(nos(), [2, 8, 6]);
+  send('P-1', 'START');
+  assert.equal(send('P-1', 'PICK', { no: 4 }), false);
+});
