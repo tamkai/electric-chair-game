@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>なまえのない荷物</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap" rel="stylesheet">
+    <link href="css/nimotsu.css" rel="stylesheet">
+</head>
+<body class="entry">
+    <main>
+        <div class="samples" id="samples" aria-hidden="true"></div>
+        <h1>なまえのない荷物</h1>
+        <p>何とも言えない形を、声だけで伝え合う協力ゲーム。2〜8人、90秒の配達を5回で、15分くらい。</p>
+        <button type="button" class="btn btn-main" id="open">みんなで遊ぶ</button>
+        <p>iPadやPCを大きい画面にして、スマホで参加します。</p>
+    </main>
+    <script type="module">
+        import { shape } from './js/shapes.js';
+        import { newRoomId } from './static/framework/kit/room.js';
+        document.getElementById('samples').innerHTML = [3, 20, 36].map((i) => shape(i)).join('');
+        document.getElementById('open').addEventListener('click', () => { location.href = 'host/' + newRoomId(); });
+    </script>
+</body>
+</html>

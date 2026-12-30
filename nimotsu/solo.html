@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>なまえのない荷物</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap" rel="stylesheet">
+    <link href="css/nimotsu.css" rel="stylesheet">
+</head>
+<body class="peek" data-show="A">
+    <nav><button type="button" data-tab="host">iPad</button><button type="button" data-tab="A">カイのスマホ</button><button type="button" data-tab="B">ミナのスマホ</button></nav>
+    <main><div class="screen host" id="host"></div><div class="screen phone" id="A"></div><div class="screen phone" id="B"></div></main>
+    <script type="module">
+        import { startHost } from './js/host.js';
+        import { LocalRoom } from './js/local-room.js';
+        import { startPlayer } from './js/player.js';
+        const room = new LocalRoom();
+        startHost({ root: document.getElementById('host'), connect: room.connect('HOST-1') });
+        startPlayer({ root: document.getElementById('A'), connect: room.connect('P-A') });
+        startPlayer({ root: document.getElementById('B'), connect: room.connect('P-B') });
+        queueMicrotask(() => { room.act('P-A', 'JOIN', { name: 'カイ' }); room.act('P-B', 'JOIN', { name: 'ミナ' }); });
+        const show = (id) => { document.body.dataset.show = id; for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-pressed', b.dataset.tab === id); };
+        document.querySelector('nav').addEventListener('click', ({ target }) => target.dataset.tab && show(target.dataset.tab));
+        show('host');
+    </script>
+</body>
+</html>

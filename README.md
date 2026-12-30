@@ -205,3 +205,20 @@
 | `match.js` | 部屋の進行と、だれに何を見せるか。Cloudflare の部屋（`cloudflare/hako-room.js`）とCPU対戦の両方が使う |
 | `local.js`・`cpu.js`・`odds.js` | CPU対戦 |
 | `play.js`・`art.js`・`sound.js` | 画面、絵、音 |
+
+## なまえのない荷物（形を声で伝える協力ゲーム、試作）
+
+名前のない形を声だけで伝え合い、90秒の配達を5回くり返して、どれだけ伸びるかを楽しむゲームです。2〜8人で、親機（iPadやPC）を囲んで遊びます。ルールの理由は `docs/decisions.md` の ADR-024 にあります。
+
+- スマホの上に伝票の形、下に自分の棚。伝票の形はいつもほかの人の棚にあるので、声で伝える。頼まれた形が棚にあれば押して送る
+- ちがう形を押すと1個減り、2秒押せない。25秒伝わらない伝票は、後まわしにできる
+- あいだに1分の作戦会議。スマホの画面を見せる以外は、何をしてもよい
+
+`npm run dev` のあと `http://localhost:8787/nimotsu/` を開きます。`/nimotsu/solo.html` は、親機とスマホ2台を1つの画面に並べた、のぞき見版です。
+
+| ファイル（`nimotsu/js/`） | 役割 |
+|---|---|
+| `game.js` | ルール。Cloudflare の部屋（`cloudflare/nimotsu-room.js`）と、のぞき見版の両方が使う |
+| `shapes.js` | 形の一覧。候補は `node nimotsu/tools/shapes.mjs` で作れる |
+| `host.js` / `player.js` / `clock.js` | 親機 / スマホの画面 / 残り時間 |
+| `local-room.js` / `sound.js` | のぞき見版の部屋 / 効果音 |
