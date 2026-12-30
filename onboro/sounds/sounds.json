@@ -3,7 +3,7 @@
   "file": "bgm-voyage.mp3",
   "loop": true,
   "loopStart": 0.5,
-  "loopEnd": 64.51,
+  "loopEnd": 64.509958,
   "bpm": 119.9,
   "source": "voyage_b"
  },
@@ -11,7 +11,7 @@
   "file": "bgm-panic.mp3",
   "loop": true,
   "loopStart": 0.5,
-  "loopEnd": 32.5095,
+  "loopEnd": 32.509542,
   "bpm": 149.9,
   "source": "panic_b"
  },
@@ -19,7 +19,7 @@
   "file": "bgm-lobby.mp3",
   "loop": true,
   "loopStart": 0.5,
-  "loopEnd": 40.3466,
+  "loopEnd": 40.346583,
   "bpm": 96.3,
   "source": "lobby_c"
  },
@@ -88,5 +88,45 @@
   "loop": false,
   "seconds": 1.45,
   "source": "fx_horn_x"
+ },
+ "bgm-deep": {
+  "file": "bgm-deep.mp3",
+  "loop": true,
+  "loopStart": 0.5,
+  "loopEnd": 58.115083,
+  "bpm": 99.9,
+  "source": "deep_2"
+ },
+ "bgm-final": {
+  "file": "bgm-final.mp3",
+  "loop": true,
+  "loopStart": 0.5,
+  "loopEnd": 41.230167,
+  "bpm": 141.4,
+  "source": "final_2"
+ },
+ "bgm-wave": {
+  "file": "bgm-wave.mp3",
+  "loop": true,
+  "loopStart": 0.5,
+  "loopEnd": 18.045333,
+  "bpm": 150.3,
+  "source": "wave_4"
+ },
+ "bgm-won": {
+  "file": "bgm-won.mp3",
+  "loop": true,
+  "loopStart": 0.5,
+  "loopEnd": 30.716583,
+  "bpm": 127.1,
+  "source": "won_1"
+ },
+ "bgm-sunk": {
+  "file": "bgm-sunk.mp3",
+  "loop": true,
+  "loopStart": 0.5,
+  "loopEnd": 32.807583,
+  "bpm": 66.9,
+  "source": "sunk_4"
  }
 }
