@@ -211,7 +211,8 @@ test('見える回は、全員に仲間の伝票が見える。そのあと、�
     assert.deepEqual(view.me.targets, t.here.slice(1).map((id) => ({ no: room.players[id].no, shape: room.slips[id][0].shape })));
     for (let i = 0; i < 20; i++) assert.ok(t.deliver(`P-${1 + (i % n)}`));
     const { pool } = room;
-    t.next(TIME.play);
+    t.next(TIME.open);
+    assert.equal(room.phase, 'MEET');
     assert.equal(viewFor(room, 'HOST', { here: t.here }).shapes, null);
     for (let k = 1; k <= ROUNDS; k++) {
       t.next(TIME.meet); t.next(k === 1 ? TIME.first : TIME.ready);
@@ -222,7 +223,7 @@ test('見える回は、全員に仲間の伝票が見える。そのあと、�
       t.next(TIME.play);
     }
     const { report } = viewFor(room, 'HOST', { here: t.here });
-    assert.deepEqual([report.open, report.back, report.times], [20, 0.5, 5]);
+    assert.deepEqual([report.open, report.back, report.times], [20, 10 / (20 * TIME.play / TIME.open), 5]);
     assert.equal(report.links.reduce((sum, l) => sum + l.count, 0), 30); // つながりは、声だけの回で数える
   }
 });
@@ -234,7 +235,7 @@ test('見える回だけでも遊べて、部屋の最高記録が残る。手�
     const owners = new Set(Object.values(room.slips).map(([s]) => t.owner(s.shape)));
     assert.ok(owners.size >= 8, `${owners.size}人`);
     for (let i = 0; i < count; i++) t.deliver(`P-${1 + (i % 9)}`);
-    t.next(TIME.play);
+    t.next(TIME.open);
     assert.deepEqual([room.phase, room.best], ['REPORT', 12]);
   }
   t.act('HOST', 'RESET');

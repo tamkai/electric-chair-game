@@ -2,7 +2,7 @@
 import { qrSvg } from '../static/framework/kit/room.js';
 import { esc, render } from '../static/framework/kit/ui.js';
 import { Clock } from './clock.js';
-import { COURSES, MAX_PLAYERS, MIN_PLAYERS, ROUNDS } from './game.js';
+import { COURSES, MAX_PLAYERS, MIN_PLAYERS, ROUNDS, TIME } from './game.js';
 import { shape } from './shapes.js';
 import { sounds } from './sound.js';
 
@@ -61,7 +61,9 @@ export function startHost({ root, connect, url = null }) {
       ${state.phase === 'LOBBY' ? seat() : ''}<ul>${crew.map((p) => `<li><button type="button" data-no="${p.no}" aria-pressed="${p.teller}">${esc(p.name)}<small>${p.teller ? '伝票あり' : '聞くだけ'}</small></button></li>`).join('')}</ul></div>`;
   }
   const seat = () => (state.players.length > 2 ? '<p class="seat">この順で、時計回りに座る</p>' : '');
-  const style = (r) => (r.open ? '各自' : r.tellers ? `伝え役${r.tellers}` : '全員');
+  /** 見える回は短いので、声だけの回と同じ長さに直した数でくらべる。 */
+  const same = TIME.open === TIME.play, pace = (r) => Math.round(r.pace);
+  const style = (r) => (r.open ? (same ? '各自' : `${TIME.play}秒なら`) : r.tellers ? `伝え役${r.tellers}` : '全員');
 
   function draw() { render(view, { LOBBY: lobby, READY: ready, PLAY: play, MEET: meet, REPORT: ending }[state.phase]()); }
 
@@ -69,8 +71,8 @@ export function startHost({ root, connect, url = null }) {
     const n = state.players.length, missing = MIN_PLAYERS - n;
     return `<section class="lobby"><div class="intro"><h1>なまえのない荷物</h1>
         ${state.course === 'open' ? `<ol><li>仲間がほしい形が<b>見える</b></li><li>棚にあったら、<b>その人へ送る</b></li></ol>
-        <p>90秒で、全員で何個送れるか。</p>` : `<ol><li>伝票の形は、<b>だれかの棚</b>にある</li><li>どんな形か、<b>声で伝える</b></li><li>棚にあったら、<b>頼んだ人へ送る</b></li></ol>
-        <p>${state.course === 'both' ? '最初の1回だけ、仲間の伝票が見える。<br>' : ''}90秒の配達を${ROUNDS}回。あいだに1分の作戦会議。<br><b>スマホの画面を見せるのだけは禁止。</b>ほかは何をしてもいい。</p>`}</div>
+        <p>${TIME.open}秒で、全員で何個送れるか。</p>` : `<ol><li>伝票の形は、<b>だれかの棚</b>にある</li><li>どんな形か、<b>声で伝える</b></li><li>棚にあったら、<b>頼んだ人へ送る</b></li></ol>
+        <p>${state.course === 'both' ? `最初の${TIME.open}秒だけ、仲間の伝票が見える。<br>` : ''}${TIME.play}秒の配達を${ROUNDS}回。あいだに1分の作戦会議。<br><b>スマホの画面を見せるのだけは禁止。</b>ほかは何をしてもいい。</p>`}</div>
       <div class="join">${url ? `<div class="qr" role="img" aria-label="参加用のQRコード">${qrSvg(url)}</div><p>スマホで読み取って参加</p><small>${esc(url.replace(/^https?:\/\//, ''))}</small>` : ''}</div>
       ${n > 1 && state.course !== 'open' ? roles() : n > 1 ? `<div class="roles"><h2>${n}人が参加中</h2>${seat()}<ul class="names">${state.players.map((p) => `<li>${esc(p.name)}</li>`).join('')}</ul></div>` : `<p class="crew">${n ? esc(state.players[0].name) : `${MIN_PLAYERS}〜${MAX_PLAYERS}人で遊べます`}</p>`}
       <div class="go"><div class="course" role="group" aria-label="遊び方">${COURSES.map((c) => `<button type="button" data-course="${c}" aria-pressed="${state.course === c}">${{ both: '見える回から', blind: '声だけ', open: '見える回だけ' }[c]}</button>`).join('')}</div>
@@ -84,7 +86,7 @@ export function startHost({ root, connect, url = null }) {
     const boxes = Math.min(state.sent, 80);
     return `<section class="play"><header><b>${title()}</b><span class="time"><i data-clock></i>秒</span></header>
       <div class="tally"><strong>${state.score}</strong><span>個</span>
-        <p>${prev ? `前回 ${prev.score}個${top > prev.score ? `　最高 ${top}個` : ''}` : seen ? `見える回は ${seen.score}個` : state.open && state.best ? `最高 ${state.best}個` : 'まずは1個'}</p></div>
+        <p>${prev ? `前回 ${prev.score}個${top > prev.score ? `　最高 ${top}個` : ''}` : seen ? `見える回は ${same ? '' : `${TIME.play}秒なら `}${pace(seen)}個` : state.open && state.best ? `最高 ${state.best}個` : 'まずは1個'}</p></div>
       <div class="pop ${popped?.type ?? ''}" role="status">${popped ? (popped.type === 'sent' ? `${shape(popped.shape)}<p>${name(popped.from)}の荷物を<br>${name(popped.to)}が送った</p>` : `<b>ちがう荷物！</b><p>${name(popped.to)}　1個減る</p>`) : ''}</div>
       <div class="belt" aria-hidden="true">${'<i></i>'.repeat(boxes)}</div></section>`;
   }
@@ -93,9 +95,9 @@ export function startHost({ root, connect, url = null }) {
   function bars() {
     const seen = state.rounds.find((r) => r.open), list = Array.from({ length: ROUNDS }, (_, i) => blind()[i]);
     if (seen) list.unshift(seen);
-    const max = Math.max(1, ...state.rounds.map((r) => r.score));
+    const max = Math.max(1, ...state.rounds.map((r) => r.pace));
     return `<ol class="bars${seen ? ' six' : ''}" style="--n:${list.length}">${list.map((r, i) => {
-      return `<li class="${r?.open ? 'seen' : r === state.rounds.at(-1) ? 'now' : ''}"><div><b>${r ? r.score : ''}</b><i style="--h:${r ? r.score / max : 0}"></i></div><span>${r?.open ? '見える' : seen ? `${i}回` : `${i + 1}回目`}<small>${r ? style(r) : ''}</small></span></li>`;
+      return `<li class="${r?.open ? 'seen' : r === state.rounds.at(-1) ? 'now' : ''}"><div><b>${r ? pace(r) : ''}</b><i style="--h:${r ? r.pace / max : 0}"></i></div><span>${r?.open ? '見える' : seen ? `${i}回` : `${i + 1}回目`}<small>${r ? style(r) : ''}</small></span></li>`;
     }).join('')}</ol>`;
   }
 
@@ -127,7 +129,7 @@ export function startHost({ root, connect, url = null }) {
         ${web(links)}<footer>${act('RESET', '最初に戻る', 'sub')}${act('START', 'もう一度')}</footer></section>`;
     }
     const first = blind()[0].score, last = blind().at(-1).score;
-    return `<section class="ending"><header><h1>${times ? `<b>${Number(times.toFixed(1))}倍</b>に伸びた` : `最高記録 <b>${best()}個</b>`}</h1><p>1回目 ${first}個、${ROUNDS}回目 ${last}個${back === null ? '' : `。いちばんよい回で、見える回の${Math.round(back * 100)}%`}</p></header>
+    return `<section class="ending"><header><h1>${times ? `<b>${Number(times.toFixed(1))}倍</b>に伸びた` : `最高記録 <b>${best()}個</b>`}</h1><p>1回目 ${first}個、${ROUNDS}回目 ${last}個${back === null ? '' : `。最高の回は、見える回のペースの${Math.round(back * 100)}%`}</p></header>
       <aside>${bars()}${jump ? `<p class="ask">${jump.to}回目で <b>＋${jump.gain}個</b>。<br>その前の会議で、何を変えた？</p>` : ''}</aside>
       <div class="shrunk"><h2>${shrunk.length ? 'この形、最後は何と呼んでいた？' : '次は、形に呼び名を付けてみる？'}</h2>
         <ul>${shrunk.map((h) => `<li>${shape(h.shape)}<p>${sec(h.first)}<i>→</i><b>${sec(h.latest)}</b></p></li>`).join('')}</ul>${shrunk.length ? '<p>届くまでの秒数</p>' : ''}</div>

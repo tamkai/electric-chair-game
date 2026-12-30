@@ -12,7 +12,8 @@ import { SHAPES } from './shapes.js';
 export const MIN_PLAYERS = 2, MAX_PLAYERS = 9, MAX_NAME = 10;
 export const ROUNDS = 5;        // 見えない回の数
 export const COURSES = ['both', 'blind', 'open']; // 見える回から見えない回へ / 見えない回だけ / 見える回だけ
-export const TIME = { ready: 4, first: 9, play: 90, meet: 60, more: 30 }; // 秒
+/** 秒。open は見える回、play は声だけの回の長さ。変えると、画面の説明と換算もついてくる。 */
+export const TIME = { ready: 4, first: 9, open: 60, play: 90, meet: 60, more: 30 };
 export const LOCK = 2;          // まちがえたあと、棚が使えない秒数
 export const SKIP_AFTER = 25;   // これだけ伝わらなければ、後まわしにできる
 export const MAX_SLIPS = 4;     // 1人の手元の伝票の上限（いま伝える1枚と、次の予告）
@@ -40,7 +41,7 @@ export const newRoom = () => ({
   locks: {},       // id -> 棚が使えるようになる時刻
   sent: 0, missed: 0,
   log: [],         // 届いた記録 { shape, sec, round, from, to }
-  rounds: [],      // 終わった回 { sent, missed, score, sec, tellers, open }。tellers は伝え役の人数、全員なら null
+  rounds: [],      // 終わった回 { sent, missed, score, sec, tellers, open, pace }。tellers は伝え役の人数、全員なら null。pace は声だけの回と同じ長さなら何個か
   last: null, seq: 0, usedAt: 0,
 });
 
@@ -122,13 +123,13 @@ const enough = (here) => here.length >= MIN_PLAYERS && here.length <= MAX_PLAYER
 function advance(room, here) {
   if (!['READY', 'PLAY', 'MEET'].includes(room.phase) || now() < room.endsAt) return false;
   if (room.phase === 'READY') {
-    Object.assign(room, { phase: 'PLAY', endsAt: now() + TIME.play });
+    Object.assign(room, { phase: 'PLAY', endsAt: now() + (room.open ? TIME.open : TIME.play) });
     return repair(room, here), true;
   }
   if (room.phase === 'MEET') return enough(here) && begin(room, here);
   const done = room.log.filter((l) => l.round === room.round);
   const playing = here.filter((id) => room.shelves[id]), telling = tellers(room, playing).length;
-  room.rounds.push({ sent: room.sent, missed: room.missed, score: score(room), sec: average(done), tellers: telling < playing.length ? telling : null, open: room.open });
+  room.rounds.push({ sent: room.sent, missed: room.missed, score: score(room), sec: average(done), tellers: telling < playing.length ? telling : null, open: room.open, pace: score(room) * (room.open ? TIME.play / TIME.open : 1) });
   if (room.open) room.best = Math.max(room.best, score(room));
   const over = room.open ? room.course === 'open' : room.round >= ROUNDS;
   Object.assign(room, { phase: over ? 'REPORT' : 'MEET', endsAt: over ? 0 : now() + TIME.meet, slips: {}, last: null });
@@ -259,7 +260,7 @@ export const history = (room) => room.pool.map((shape) => {
 
 /** 最後の振り返り。答えは言わず、伸びた事実だけを出す。 */
 export function report(room) {
-  const s = room.rounds.filter((r) => !r.open).map((r) => r.score), open = room.rounds.find((r) => r.open)?.score ?? null;
+  const s = room.rounds.filter((r) => !r.open).map((r) => r.score), seen = room.rounds.find((r) => r.open);
   let jump = null;
   for (let i = 1; i < s.length; i++) if (s[i] - s[i - 1] > (jump?.gain ?? 0)) jump = { to: i + 1, gain: s[i] - s[i - 1] };
   const shrunk = history(room).filter((h) => h.count >= 2 && h.latest < h.first)
@@ -268,8 +269,8 @@ export function report(room) {
   const links = {};
   for (const { from, to } of room.log.filter((l) => l.round > 0 || !s.length)) { const key = [from, to].sort((a, b) => a - b).join('-'); links[key] = (links[key] ?? 0) + 1; }
   const lines = Object.entries(links).map(([key, count]) => ({ pair: key.split('-').map(Number), count }));
-  // back は、見える回とくらべて何割まで取り戻したか
-  return { links: lines, open, back: open > 0 && s.length ? Math.max(...s) / open : null, times: s[0] > 0 && s.at(-1) > s[0] ? s.at(-1) / s[0] : null, jump, shrunk };
+  // back は、見える回とくらべて何割まで取り戻したか。長さがちがうので、同じ時間あたりでくらべる
+  return { links: lines, open: seen?.score ?? null, back: seen?.pace > 0 && s.length ? Math.max(...s) / seen.pace : null, times: s[0] > 0 && s.at(-1) > s[0] ? s.at(-1) / s[0] : null, jump, shrunk };
 }
 
 function mix(list) {
