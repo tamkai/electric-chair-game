@@ -140,3 +140,54 @@ test('キャラは出航前に選べる。使っている人がいれば取れ�
   send('P-1', 'START');
   assert.equal(send('P-1', 'PICK', { no: 4 }), false);
 });
+
+test('練習は、できるまで待ち、1つずつ進んでロビーに戻る。沈まない', () => {
+  const room = newRoom(), ids = ['P-1', 'P-2', 'P-3'];
+  const send = (id, type, data = {}) => handle(room, id, type, data, { host: id.startsWith('HOST-'), here: ids });
+  const go = (s) => { for (let i = 0; i < s * 10; i++) step(room, 0.1, ids); };
+  ids.forEach((id) => send(id, 'JOIN', { name: id }));
+  send('HOST-1', 'START', { practice: true });
+  const { game } = room, at = () => game.practice.step;
+  go(60);
+  assert.equal(at(), 0); // だれも触らなければ、進まない
+  for (const id of ids) send(id, 'SET', { id: game.crew[id].controls[0].id, value: 1 });
+  go(60);
+  assert.equal(at(), 1);
+  const owners = ids.map((id) => game.crew[id].order.owner);
+  assert.ok(ids.every((id, i) => owners[i] !== id) && new Set(owners).size === 3);
+  assert.equal(viewFor(room, 'HOST-1', { here: ids }).game.practice.left.length, 3);
+  for (const id of ids) doIt({ game, send }, id);
+  go(60);
+  assert.equal(at(), 2);
+  assert.ok(game.water <= 25);
+  for (const id of ids) send(id, 'HOLD', { count: 1 });
+  go(9);
+  assert.equal(at(), 3);
+  const first = game.wave.lookout;
+  while (game.wave?.lookout === first) go(0.1);
+  go(0.5);
+  assert.notEqual(game.wave.lookout, first); // だれも傾けないと、見張りを替えてもう一度
+  for (const id of ids) send(id, 'TILT', { dir: game.wave.dir });
+  go(5);
+  assert.equal(at(), 4);
+  go(7);
+  assert.equal(room.phase, 'LOBBY');
+  assert.equal(viewFor(room, 'P-1', { here: ids }).practiced, true);
+  assert.equal(send('P-1', 'START', { practice: true }), true); // スマホからは本番だけ
+  assert.equal(room.game.practice, null);
+});
+
+test('練習中に担当の人が抜けても、ほかの人の装置に替わって進める', () => {
+  const room = newRoom(), all = ['P-1', 'P-2', 'P-3'];
+  const send = (id, type, data = {}, here = all) => handle(room, id, type, data, { host: id.startsWith('HOST-'), here });
+  all.forEach((id) => send(id, 'JOIN', { name: id }));
+  send('HOST-1', 'START', { practice: true });
+  const { game } = room;
+  for (const id of all) send(id, 'SET', { id: game.crew[id].controls[0].id, value: 1 });
+  for (let i = 0; i < 40; i++) step(room, 0.1, all);
+  const rest = ['P-1', 'P-3'];
+  for (let i = 0; i < 5; i++) step(room, 0.1, rest);
+  for (const id of rest) { assert.ok(rest.includes(game.crew[id].order.owner)); doIt({ game, send }, id); }
+  step(room, 0.1, rest);
+  assert.equal(game.practice.step, 2);
+});

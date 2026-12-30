@@ -42,11 +42,12 @@ export const running = (room) => room.phase === 'PLAY' || room.phase === 'BREAK'
 
 /** 届いた操作。全員に知らせる変化があれば true。here は、いまつながっている人の id。 */
 export function handle(room, who, type, data, { host, here, min = MIN_PLAYERS }) {
-  if (type === 'START') return ['LOBBY', 'RESULT'].includes(room.phase) && (host || who in room.players) && start(room, here, min);
+  if (type === 'START') return ['LOBBY', 'RESULT'].includes(room.phase) && (host || who in room.players) && start(room, here, min, host && data.practice === true);
   if (host) return lead(room, type, data);
   if (type === 'JOIN') return join(room, who, data, here);
   if (type === 'PICK') return room.phase === 'LOBBY' && choose(room, who, data.no, here);
   const crew = room.game?.crew[who];
+  if (type === 'CHEER') return !!crew && room.phase === 'RESULT' && room.game.result.won && note(room.game, 'cheer', { no: noOf(room, who) });
   if (room.phase !== 'PLAY' || !crew) return false;
   if (type === 'SET') return operate(room, who, crew, data);
   if (type === 'HOLD') return hold(crew, data);
@@ -85,13 +86,14 @@ function lead(room, type, data) {
   return false;
 }
 
-function start(room, here, min) {
+function start(room, here, min, practice = false) {
   const ids = Object.keys(room.players).filter((id) => here.includes(id));
   if (ids.length < min || ids.length > MAX_PLAYERS) return false;
   room.players = Object.fromEntries(ids.map((id) => [id, room.players[id]]));
   room.voyage++;
-  room.game = { zone: -1, water: 0, progress: 0, seconds: 0, breakLeft: 0, crew: {}, wave: null, next: {}, lastLeak: null, seq: 0, events: [], missed: [], result: null };
+  room.game = { zone: -1, water: 0, progress: 0, seconds: 0, breakLeft: 0, crew: {}, wave: null, next: {}, lastLeak: null, seq: 0, events: [], missed: [], result: null, practice: null };
   enterZone(room, here);
+  if (practice) { room.game.practice = { step: 0, wait: 0, done: [], tries: 0 }; room.phase = 'PLAY'; }
   return true;
 }
 
@@ -128,6 +130,8 @@ function operate(room, who, crew, { id, value }) {
     if (!(control.kind === 'lever' ? [1, 2, 3] : [0, 1]).includes(value)) return false;
     control.value = value;
   }
+  const { practice } = room.game;
+  if (practice?.step === 0 && !practice.done.includes(who)) { practice.done.push(who); return true; }
   const [reader, order] = Object.entries(room.game.crew).map(([rid, c]) => [rid, c.order]).find(([, o]) => o?.control === id) ?? [];
   if (!order || (control.kind === 'pump' && ++order.taps < PUMP_TAPS) || (!once && order.to !== value)) return false;
   finish(room, reader, true);
@@ -156,6 +160,7 @@ function shout(room, who, crew) {
 export function step(room, dt, here) {
   if (!running(room)) return false;
   const { game } = room;
+  if (game.practice) return practise(room, dt, here);
   if (room.phase === 'BREAK') {
     if ((game.breakLeft -= dt) > 0) return false;
     room.phase = 'PLAY';
@@ -201,6 +206,11 @@ function newOrder(room, reader, here) {
   if (!list.length) return null;
   // 穴を押さえている人の装置は2倍出やすい。となりの人が手を伸ばす場面を作るため
   const { owner, control } = pick(list.flatMap((o) => Array(o.weight).fill(o)));
+  return orderFor(room, owner, control);
+}
+
+function orderFor(room, owner, control) {
+  const { game } = room;
   const to = control.kind === 'lever' ? pick([1, 2, 3].filter((v) => v !== control.value)) : ['switch', 'valve'].includes(control.kind) ? 1 - control.value : 1;
   const total = limitOf(room);
   return { id: ++game.seq, owner, control: control.id, kind: control.kind, name: control.name, to, taps: 0, left: total, total, shouted: false };
@@ -219,6 +229,7 @@ function finish(room, reader, ok) {
     owner.stats.left++;
     game.missed.push({ name: order.name, verb: verb(order.kind, order.to), owner: noOf(room, order.owner), reader: noOf(room, reader) });
   }
+  if (ok && game.practice) game.practice.done.push(reader);
   note(game, ok ? 'done' : 'miss', { no: noOf(room, order.owner), reader: noOf(room, reader), name: order.name, control: order.control });
   c.order = null;
   c.gap = GAP;
@@ -286,6 +297,69 @@ function wave(room, dt, here) {
 function note(game, type, data = {}) {
   game.events.push({ seq: ++game.seq, type, ...data });
   if (game.events.length > EVENTS) game.events.shift();
+  return true;
+}
+
+/* --- 練習航海 --- */
+
+/** 操作を1つずつ、全員ができるまで待つ。時間切れも沈没もなく、終わるとロビーに戻る。 */
+export const LESSONS = [
+  { name: 'さわる', title: 'スマホの装置を、どれか1つ動かす', text: '名前も声に出して読んでみる' },
+  { name: '伝える', title: 'スマホに出た指示を、大声で読む', text: 'それは、ほかの人の装置。呼ばれた人が動かす' },
+  { name: 'ふさぐ', title: '穴があいた！ 指で押さえ続ける', text: '輪がいっぱいになるまで離さない' },
+  { name: '傾ける', title: '見張りの声を聞いて、全員で傾ける', text: '大波の向きが分かるのは、見張りだけ' },
+  { name: '出航', title: 'これで準備よし！', text: '本番では、これが全部いっぺんに来る' },
+];
+const READ = 3, READY = 6, SWELL = 12, TRIES = 3; // 説明を読む時間、最後の画面、大波までの時間、大波の回数の上限
+
+function practise(room, dt, here) {
+  const { game } = room, p = game.practice, seq = game.seq, held = p.done.length;
+  const ids = Object.keys(game.crew).filter((id) => here.includes(id)), left = ids.filter((id) => !p.done.includes(id));
+  if (!ids.length) return false;
+  if (p.wait > 0) {
+    if ((p.wait -= dt) > 0) return false;
+    if (p.step === LESSONS.length - 1) { Object.assign(room, { phase: 'LOBBY', game: null, practiced: true }); return true; }
+    if (p.step === 2) for (const id of ids) spring(room, id, 1);
+    return true;
+  }
+  if (p.step === 1) {
+    // となりの人の装置を1つずつ。全員が1回読み、1回呼ばれる
+    for (const id of left) {
+      const c = game.crew[id];
+      if (c.order && here.includes(c.order.owner)) continue;
+      const owner = ids[(ids.indexOf(id) + 1) % ids.length];
+      c.order = orderFor(room, owner, pick(game.crew[owner].controls));
+    }
+  }
+  if (p.step === 2) {
+    leaks(room, dt, here);
+    game.water = Math.max(0, Math.min(25, game.water));
+    p.done = ids.filter((id) => !game.crew[id].leak);
+  }
+  if (p.step === 3) swell(room, dt, here, ids);
+  if (ids.every((id) => p.done.includes(id))) {
+    for (const c of Object.values(game.crew)) Object.assign(c, { order: null, leak: null, tilt: 0 });
+    Object.assign(p, { step: p.step + 1, done: [], wait: p.step === LESSONS.length - 2 ? READY : READ });
+    game.water = 0;
+    return note(game, 'lesson');
+  }
+  return seq !== game.seq || held !== p.done.length;
+}
+
+/** 練習の大波。全員そろったら早めに来る。そろわなければ、見張りを替えてもう一度。 */
+function swell(room, dt, here, ids) {
+  const { game } = room, p = game.practice;
+  if (!game.wave) {
+    game.wave = { dir: pick([-1, 1]), left: SWELL, total: SWELL, lookout: ids[p.tries % ids.length], after: 0, wet: [], shouted: false };
+    p.tries++;
+    note(game, 'alarm', { no: noOf(room, game.wave.lookout) });
+    return;
+  }
+  const w = game.wave;
+  if (!w.after && ids.every((id) => game.crew[id].tilt === w.dir)) w.left = Math.min(w.left, 1.5);
+  wave(room, dt, here);
+  game.water = Math.min(25, game.water);
+  if (!game.wave && (!w.wet.length || p.tries >= TRIES)) p.done = ids;
 }
 
 /* --- 結果 --- */
@@ -326,7 +400,7 @@ const noOf = (room, id) => room.players[id]?.no ?? null;
 export function viewFor(room, who, { here }) {
   const { phase, players, game, level, voyage } = room, me = players[who], crew = game?.crew[who], w = game?.wave;
   return {
-    phase, level, voyage,
+    phase, level, voyage, practiced: !!room.practiced,
     players: Object.entries(players).map(([id, p]) => {
       const c = game?.crew[id];
       return {
@@ -339,7 +413,8 @@ export function viewFor(room, who, { here }) {
     game: game && {
       zone: game.zone, progress: Math.min(100, game.progress), water: game.water, depth: depthOf(game), breakLeft: Math.max(0, game.breakLeft),
       events: game.events, result: game.result,
-      wave: w && { left: Math.max(0, w.left), total: WAVE, lookout: noOf(room, w.lookout), dir: w.after || w.lookout === who || w.shouted ? w.dir : null, hit: w.after > 0, wet: w.wet.map((id) => noOf(room, id)) },
+      practice: game.practice && { step: game.practice.step, reading: game.practice.wait > 0, left: Object.keys(game.crew).filter((id) => here.includes(id) && !game.practice.done.includes(id)).map((id) => noOf(room, id)) },
+      wave: w && { left: Math.max(0, w.left), total: w.total ?? WAVE, lookout: noOf(room, w.lookout), dir: w.after || w.lookout === who || w.shouted ? w.dir : null, hit: w.after > 0, wet: w.wet.map((id) => noOf(room, id)) },
       // 声（ひとり用だけが使う）
       shouts: Object.entries(game.crew).filter(([, c]) => c.order?.shouted).map(([id, c]) => ({ id: c.order.id, no: noOf(room, id), text: `${c.order.name}を${verb(c.order.kind, c.order.to)}` })),
       mine: crew ? {

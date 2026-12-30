@@ -36,6 +36,7 @@ export function startPlayer({ root, connect }) {
       const first = !state;
       state = next;
       root.dataset.phase = state.phase;
+      root.toggleAttribute('data-won', !!state.game?.result?.won);
       const { game, me } = state, last = game?.events.at(-1)?.seq ?? 0;
       if (first || seen > last) seen = last;
       for (const e of game?.events.filter((e) => e.seq > seen) ?? []) { seen = e.seq; if (me?.aboard) happen(e); }
@@ -52,6 +53,8 @@ export function startPlayer({ root, connect }) {
     if (e.type === 'miss' && (mine || read)) { vibrate(200); blink('bad', mine ? `${e.name}は、あなたの担当！` : '間に合わなかった…'); }
     if (['leak', 'bighole'].includes(e.type) && mine) { vibrate([120, 60, 120]); play('leak'); }
     if (e.type === 'seal' && mine) { play('seal'); blink('good', 'ふさがった！'); }
+    if (e.type === 'lesson') play('good');
+    if (e.type === 'win') vibrate([0, 1400, 500]); // ためのあと、海面を突き破るときに震える
     if (e.type === 'alarm') vibrate([80, 60, 80]);
     if (e.type === 'wave') { const wet = e.wet.includes(state.me.no); vibrate(wet ? 400 : 60); blink(wet ? 'bad' : 'good', wet ? 'ずぶぬれ！' : '乗りこえた！'); }
   }
@@ -80,7 +83,7 @@ export function startPlayer({ root, connect }) {
     drawOrder(game);
   }
 
-  function drawOrder({ wave: w, mine }) {
+  function drawOrder({ wave: w, mine, practice }) {
     order.className = `order ${w ? 'wave' : ''} ${w?.dir && !w.hit ? 'known' : ''} ${mine.order?.shouted ? 'shouted' : ''}`;
     if (w) {
       fuse = w.hit ? null : { id: 'wave', end: performance.now() + w.left * 1000, total: w.total };
@@ -94,13 +97,25 @@ export function startPlayer({ root, connect }) {
     }
     pressed = 0;
     const o = mine.order;
+    if (practice && (!o || practice.reading)) { fuse = null; render(order, coach(practice, mine)); return; }
     if (!o) { fuse = null; render(order, '<small>次の指示を待っている…</small>'); return; }
     fuse = { id: o.id, end: performance.now() + o.left * 1000, total: o.total };
     render(order, `<small>声に出して読む</small><strong>${esc(o.name)}を<em>${o.verb}</em></strong>${state.solo ? `<button type="button" class="call" data-act="SHOUT" ${o.shouted ? 'disabled' : ''}>${o.shouted ? '叫んだ！' : 'みんなに叫ぶ'}</button>` : ''}<div class="fuse"><i></i></div>`);
   }
 
-  /** 自分のキャラ。pose は 0 ほほえむ、2 ばんざい、3 びしょぬれ。 */
-  const face = (pose) => `<i class="me" style="background-image:url(${crewImage(state.me.no)});background-position-x:${pose * 100 / 3}%"></i>`;
+  /** 練習中の、手元の説明。 */
+  function coach({ step, reading, left }, { leak }) {
+    const say = (small, big = '') => `<small>${small}</small>${big ? `<strong>${big}</strong>` : ''}`;
+    if (step === 4) return say('大きい画面を見て', '準備よし！');
+    if (reading) return say('大きい画面を見て', '次の練習');
+    if (step === 0) return left.includes(state.me.no) ? say('下にあるのが、自分の装置', 'どれか動かす') : say('ほかの人を待っている…', 'できた！');
+    if (step === 1) return say('ほかの人の声を聞いて、呼ばれたら動かす', '伝わった！');
+    if (step === 2) return leak ? say('輪がいっぱいになるまで', '穴を指で押さえる') : say('ほかの人を待っている…', 'ふさがった！');
+    return say('もうすぐ大波が来る');
+  }
+
+  /** 自分のキャラ。pose は 0 ほほえむ、3 びしょぬれ。 */
+  const face = (pose, sheet) => `<i class="me" style="background-image:url(${crewImage(state.me.no, sheet)});background-position-x:${pose * 100 / 3}%"></i>`;
 
   function waiting() {
     const { me, game, phase } = state, others = state.players.filter((p) => p.online).length;
@@ -114,8 +129,10 @@ export function startPlayer({ root, connect }) {
     if (phase === 'BREAK' && me.aboard) { const z = ZONES[game.zone]; return `${say(z.name, z.tip)}<p>${z.news}</p>`; }
     if (phase === 'RESULT' && me.aboard) {
       const r = game.result, t = r.titles.find((x) => x.no === me.no);
-      return `${face(r.won ? 2 : 3)}${say(r.won ? '海面に出た！' : '沈没…')}${t ? `<div class="medal"><small>あなたは</small><strong>${t.title}</strong><span>${t.text}</span></div>` : ''}${button('START', 'すぐもう一回')}${closed}`;
+      const medal = t ? `<div class="medal"><small>あなたは</small><strong>${t.title}</strong><span>${t.text}</span></div>` : '', again = `${medal}${button('START', 'すぐもう一回')}${closed}`;
+      return r.won ? `<button type="button" class="hop" data-act="CHEER">${face(0, 'b')}<b>タップで飛びはねる！</b></button>${say('海面に出た！')}<div class="after">${again}</div>` : `${face(3)}${say('沈没…')}${again}`;
     }
+    if (game?.practice) return say('いまは練習中', '本番から乗り組みます。');
     return say('次の区間から乗り組みます', '大きい画面で応援してください。');
   }
 
@@ -126,6 +143,17 @@ export function startPlayer({ root, connect }) {
   }).join('')}</div>`;
 
   const try_it = () => `<div class="level" data-dir="${tilt.dir}"><i></i><span>${tilt.works ? 'スマホを左右に傾けてみる' : '傾きが使えない端末では、大波のときにボタンが出る'}</span></div>`;
+
+  let cheered = 0;
+  function cheer(b) {
+    const t = performance.now();
+    if (t - cheered < 350) return;
+    cheered = t;
+    send('CHEER');
+    play('good');
+    vibrate(30);
+    b.firstElementChild.animate([{ translate: '0 0' }, { translate: '0 -34%', rotate: '6deg', easing: 'ease-in' }, { translate: '0 0' }], { duration: 340, easing: 'ease-out' });
+  }
 
   let last = 0;
   (function frame(t = 0) {
@@ -162,6 +190,7 @@ export function startPlayer({ root, connect }) {
     if (pick) { const no = Number(pick.dataset.pick); remember(no); send('PICK', { no }); play('good'); return; }
     const b = target.closest('[data-act]');
     if (!b) return;
+    if (b.dataset.act === 'CHEER') return cheer(b);
     if (b.dataset.act === 'edit') { editing = true; draw(); } else if (b.dataset.act !== 'join') send(b.dataset.act);
   });
 }
