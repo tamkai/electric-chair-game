@@ -29,7 +29,7 @@ const mix = (list) => {
 
 export const newRoom = () => ({
   phase: 'LOBBY', // LOBBY → BREAK → PLAY →（BREAK → PLAY ×2）→ RESULT
-  players: {},    // id -> { no, name }。no は画面に出してよい番号
+  players: {},    // id -> { no, name }。no は画面に出してよい番号で、キャラ（1〜8）も決まる
   level: 0,
   voyage: 0,
   game: null,
@@ -45,6 +45,7 @@ export function handle(room, who, type, data, { host, here, min = MIN_PLAYERS })
   if (type === 'START') return ['LOBBY', 'RESULT'].includes(room.phase) && (host || who in room.players) && start(room, here, min);
   if (host) return lead(room, type, data);
   if (type === 'JOIN') return join(room, who, data, here);
+  if (type === 'PICK') return room.phase === 'LOBBY' && choose(room, who, data.no, here);
   const crew = room.game?.crew[who];
   if (room.phase !== 'PLAY' || !crew) return false;
   if (type === 'SET') return operate(room, who, crew, data);
@@ -54,15 +55,27 @@ export function handle(room, who, type, data, { host, here, min = MIN_PLAYERS })
   return false;
 }
 
-function join(room, who, { name }, here) {
+function join(room, who, { name, no: wish }, here) {
   const words = clean(name, MAX_NAME);
   if (!words) return false;
   if (room.players[who]) { room.players[who].name = words; return true; }
   if (here.filter((id) => room.players[id]).length >= MAX_PLAYERS) return false;
-  const used = Object.values(room.players).map((p) => p.no); // 番号でキャラが決まるので、空いているいちばん小さい番号にする
+  const used = Object.values(room.players).map((p) => p.no);
   let no = 1;
   while (used.includes(no)) no++;
   room.players[who] = { no, name: words }; // 途中参加の人は、次の区間から乗り組む
+  if (room.phase === 'LOBBY') choose(room, who, wish, here); // 前に選んだキャラ。先に取られていたら、空いている番号のまま
+  return true;
+}
+
+/** キャラを選ぶ。つながっている人のキャラは取れない。いない人のものなら、番号を取りかえる。 */
+function choose(room, who, no, here) {
+  const me = room.players[who];
+  if (!me || !Number.isInteger(no) || no < 1 || no > MAX_PLAYERS || no === me.no) return false;
+  const [id, other] = Object.entries(room.players).find(([, p]) => p.no === no) ?? [];
+  if (other && here.includes(id)) return false;
+  if (other) other.no = me.no;
+  me.no = no;
   return true;
 }
 

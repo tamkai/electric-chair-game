@@ -4,9 +4,14 @@ import { esc, render, renderForm } from '../static/framework/kit/ui.js';
 import { Holes, Panel } from './controls.js';
 import { MAX_NAME, MAX_PLAYERS, ZONES } from './game.js';
 import { load, play } from './sound.js';
-import { colorOf, crewImage } from './sub.js';
+import { CHARACTERS, colorOf, crewImage } from './sub.js';
 import { Tilt } from './tilt.js';
 import { DIR_NAME } from './words.js';
+
+// 選んだキャラを、次に遊ぶときも使う（保存できない端末では、毎回選ぶ）
+const KEY = 'onboro-character';
+const remember = (no) => { try { localStorage.setItem(KEY, no); } catch { /* 保存できなくても遊べる */ } };
+const recall = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 
 export function startPlayer({ root, connect }) {
   root.innerHTML = '<div class="bilge"></div><section class="order" aria-live="polite"></section><section class="desk"><div class="devices"></div><div class="holes"></div></section><section class="panel"><h1>つないでいます…</h1></section><div class="flash" aria-hidden="true"></div>';
@@ -105,7 +110,7 @@ export function startPlayer({ root, connect }) {
       return `${say('名前を書いて乗り組む', 'スマホは縦に持つ。音を出すと、もっと楽しい。')}
         <form><input name="name" maxlength="${MAX_NAME}" required autocomplete="nickname" aria-label="名前" value="${esc(me?.name ?? savedName())}">${button('join', '乗り組む').replace('type="button"', 'type="submit"')}</form>${closed}`;
     }
-    if (phase === 'LOBBY') return `${face(0)}${say(`${esc(me.name)}、乗船！`, '声が届く距離に集まって、出航を待つ。')}${try_it()}${button('edit', '名前を変える', 'link')}${closed}`;
+    if (phase === 'LOBBY') return `${say(`${esc(me.name)}、乗船！`, 'キャラを選んで、出航を待つ。')}${cast()}${try_it()}${button('edit', '名前を変える', 'link')}${closed}`;
     if (phase === 'BREAK' && me.aboard) { const z = ZONES[game.zone]; return `${say(z.name, z.tip)}<p>${z.news}</p>`; }
     if (phase === 'RESULT' && me.aboard) {
       const r = game.result, t = r.titles.find((x) => x.no === me.no);
@@ -113,6 +118,12 @@ export function startPlayer({ root, connect }) {
     }
     return say('次の区間から乗り組みます', '大きい画面で応援してください。');
   }
+
+  /** キャラ選び。ほかの人が使っているものは、名前を出して選べなくする。 */
+  const cast = () => `<div class="cast" role="group" aria-label="キャラ">${CHARACTERS.map((name, i) => {
+    const no = i + 1, by = state.players.find((p) => p.no === no && p.online), mine = no === state.me.no;
+    return `<button type="button" data-pick="${no}" aria-pressed="${mine}" style="--c:${colorOf(no)}" ${by && !mine ? 'disabled' : ''}><i style="background-image:url(${crewImage(no)})"></i><span>${by && !mine ? esc(by.name) : name}</span></button>`;
+  }).join('')}</div>`;
 
   const try_it = () => `<div class="level" data-dir="${tilt.dir}"><i></i><span>${tilt.works ? 'スマホを左右に傾けてみる' : '傾きが使えない端末では、大波のときにボタンが出る'}</span></div>`;
 
@@ -137,7 +148,7 @@ export function startPlayer({ root, connect }) {
     if (!name) return;
     saveName(name);
     editing = false;
-    send('JOIN', { name });
+    send('JOIN', { name, no: Number(recall()) || undefined });
   });
   root.addEventListener('pointerdown', ({ target }) => {
     const lean = target.closest('[data-lean]');
@@ -147,6 +158,8 @@ export function startPlayer({ root, connect }) {
     draw();
   });
   root.addEventListener('click', ({ target }) => {
+    const pick = target.closest('[data-pick]');
+    if (pick) { const no = Number(pick.dataset.pick); remember(no); send('PICK', { no }); play('good'); return; }
     const b = target.closest('[data-act]');
     if (!b) return;
     if (b.dataset.act === 'edit') { editing = true; draw(); } else if (b.dataset.act !== 'join') send(b.dataset.act);

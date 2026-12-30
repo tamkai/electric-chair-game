@@ -7,13 +7,30 @@ const Ctx = window.AudioContext || window.webkitAudioContext;
 const ctx = Ctx && new Ctx();
 const buffers = new Map(), loading = new Set(), played = new Map();
 const list = fetch(new URL('../sounds/sounds.json', import.meta.url)).then((r) => r.json()).catch(() => ({}));
-const out = ctx?.createGain(), music = ctx?.createGain();
+const out = ctx?.createGain(), music = ctx?.createGain(), muffle = ctx?.createBiquadFilter(), effects = ctx?.createGain(), duck = ctx?.createGain();
+const MUSIC = 2.4, OPEN = 18000; // BGM の大きさ。叫び合う部屋で、iPad のスピーカーから聞こえるように大きくする
 if (ctx) {
-  out.connect(ctx.destination);
-  music.gain.value = 0.55;
-  music.connect(out);
-  for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => ctx.resume());
+  // 小さいスピーカーで出ない低音を削って旋律の高さを持ち上げ、割れないように最後で抑える
+  const low = ctx.createBiquadFilter(), voice = ctx.createBiquadFilter(), limit = ctx.createDynamicsCompressor();
+  Object.assign(low, { type: 'highpass' }).frequency.value = 110;
+  Object.assign(voice, { type: 'peaking' }).frequency.value = 2200;
+  voice.Q.value = 0.7;
+  voice.gain.value = 4;
+  muffle.type = 'lowpass';
+  muffle.frequency.value = OPEN;
+  for (const [key, value] of Object.entries({ threshold: -14, knee: 6, ratio: 12, attack: 0.003, release: 0.18 })) limit[key].value = value;
+  const trim = ctx.createGain();
+  trim.gain.value = 0.8;
+  music.gain.value = MUSIC;
+  effects.gain.value = 1.8;
+  effects.connect(out);
+  music.connect(muffle).connect(low).connect(voice).connect(duck).connect(out);
+  out.connect(limit).connect(trim).connect(ctx.destination);
+  // 指で触ったとき、Safari は離した側（pointerup）でないと音を許さない
+  for (const type of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(type, () => { if (ctx.state !== 'running') ctx.resume(); });
 }
+
+export const audible = () => !ctx || ctx.state === 'running';
 
 /** 使う音だけを読む。スマホは少しで足りる。 */
 export async function load(names) {
@@ -90,8 +107,12 @@ export function play(name) {
   if (!sound || ctx.state !== 'running') { SYNTH[name]?.(); return; }
   const src = ctx.createBufferSource();
   src.buffer = sound.buffer;
-  src.connect(out);
+  src.connect(effects);
   src.start();
+  // 効果音のあいだだけ BGM を下げて、聞き分けられるようにする
+  const t0 = ctx.currentTime;
+  duck.gain.setTargetAtTime(0.4, t0, 0.02);
+  duck.gain.setTargetAtTime(1, t0 + Math.min(0.9, sound.buffer.duration * 0.6), 0.15);
 }
 
 /* --- BGM --- */
@@ -99,40 +120,57 @@ export function play(name) {
 // 仮のBGM: ブンチャッと鳴る低音と、とぼけた旋律。数字は半音、null は休み
 const BASS = [0, 7, 0, 7, 5, 12, 5, 12, 7, 14, 7, 14, 0, 7, 0, 7];
 const TUNE = [12, null, 15, 19, 17, 15, 12, null, 17, null, 20, 24, 22, 20, 17, null, 19, 17, 15, 14, 19, null, 23, null, 24, 19, 15, 19, 12, null, null, null];
-const TEMPO = { 'bgm-lobby': 92, 'bgm-voyage': 126, 'bgm-panic': 168 };
-let now = null, source = null, timer = null, beat = 0, next = 0;
+const TEMPO = { 'bgm-lobby': 92, 'bgm-panic': 168 };
+// まだ mp3 がない曲は、近い曲で代わりにする
+const INSTEAD = { 'bgm-deep': 'bgm-voyage', 'bgm-final': 'bgm-voyage', 'bgm-wave': 'bgm-panic', 'bgm-won': 'bgm-lobby', 'bgm-sunk': 'bgm-lobby' };
+const FADE = 0.35;
+let now = null, tune = null, timer = null, beat = 0, next = 0;
 
-export function bgm(name) {
+export const loadBgm = async (names) => { const files = await list; load(names.map((n) => (files[n] ? n : INSTEAD[n] ?? n))); };
+
+/** 曲を替える。wait 秒は無音にして、短い曲（win / sink）に場所をゆずる。 */
+export async function bgm(name, wait = 0) {
   if (name === now) return;
   now = name;
+  const files = await list;
+  if (name !== now || !ctx) return;
+  const file = !name || files[name] ? name : INSTEAD[name] ?? name;
+  if (file === tune?.file) return; // 代わりの曲が同じなら、頭に戻さず続ける
   clearInterval(timer);
-  source?.stop();
-  source = null;
-  if (!ctx || !name) return;
-  load([name]);
-  const since = performance.now();
+  if (tune?.source) {
+    tune.gain.gain.setTargetAtTime(0, ctx.currentTime, FADE / 3);
+    tune.source.stop(ctx.currentTime + FADE * 2);
+  }
+  tune = name ? { file } : null;
+  if (!name) return;
+  load([file]);
+  const mine = tune, since = performance.now();
   next = 0;
   timer = setInterval(() => {
-    if (ctx.state !== 'running') return;
-    if (buffers.has(name)) {
+    if (ctx.state !== 'running' || performance.now() - since < wait * 1000) return;
+    if (buffers.has(file)) {
       clearInterval(timer);
-      source = ctx.createBufferSource();
-      const { buffer, loopStart = 0, loopEnd = 0 } = buffers.get(name);
+      const source = ctx.createBufferSource(), gain = ctx.createGain();
+      const { buffer, loopStart = 0, loopEnd = 0 } = buffers.get(file);
       Object.assign(source, { buffer, loop: true, loopStart, loopEnd });
-      source.connect(music);
+      source.connect(gain).connect(music);
       source.start(0, loopStart);
+      Object.assign(mine, { source, gain });
       return;
     }
-    if (performance.now() - since < 4000 && loading.has(name)) return; // 読み込みを少し待つ
-    const step = 30 / TEMPO[name];
+    if (performance.now() - since < wait * 1000 + 4000 && loading.has(file)) return; // 読み込みを少し待つ
+    const step = 30 / (TEMPO[file] ?? 126);
     if (next < ctx.currentTime) next = ctx.currentTime + 0.05;
     for (; next < ctx.currentTime + 0.3; next += step, beat++) {
-      const at = next - ctx.currentTime, hz = (n) => 110 * 2 ** ((n - (name === 'bgm-panic' ? -2 : 0)) / 12);
+      const at = next - ctx.currentTime, hz = (n) => 110 * 2 ** ((n - (file === 'bgm-panic' ? -2 : 0)) / 12);
       if (beat % 2 === 0) tone(hz(BASS[(beat / 2) % 16] - 12), { at, length: step * 1.5, type: 'sawtooth', gain: 0.16, bus: music });
       const n = TUNE[beat % 32];
-      if (n !== null) tone(hz(n + 12), { at, length: step * 0.9, type: 'square', gain: name === 'bgm-lobby' ? 0.035 : 0.06, bus: music });
+      if (n !== null) tone(hz(n + 12), { at, length: step * 0.9, type: 'square', gain: file === 'bgm-lobby' ? 0.035 : 0.06, bus: music });
     }
-  }, 120);
+  }, 60);
 }
+
+/** 水の中で聞こえるように、BGM をこもらせる。 */
+export function underwater(on) { muffle?.frequency.setTargetAtTime(on ? 700 : OPEN, ctx.currentTime, 0.4); }
 
 export function mute(on) { if (out) out.gain.value = on ? 0 : 1; }
