@@ -30,7 +30,6 @@ const mix = (list) => {
 export const newRoom = () => ({
   phase: 'LOBBY', // LOBBY → BREAK → PLAY →（BREAK → PLAY ×2）→ RESULT
   players: {},    // id -> { no, name }。no は画面に出してよい番号
-  nextNo: 1,
   level: 0,
   voyage: 0,
   game: null,
@@ -60,7 +59,10 @@ function join(room, who, { name }, here) {
   if (!words) return false;
   if (room.players[who]) { room.players[who].name = words; return true; }
   if (here.filter((id) => room.players[id]).length >= MAX_PLAYERS) return false;
-  room.players[who] = { no: room.nextNo++, name: words }; // 途中参加の人は、次の区間から乗り組む
+  const used = Object.values(room.players).map((p) => p.no); // 番号でキャラが決まるので、空いているいちばん小さい番号にする
+  let no = 1;
+  while (used.includes(no)) no++;
+  room.players[who] = { no, name: words }; // 途中参加の人は、次の区間から乗り組む
   return true;
 }
 

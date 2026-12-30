@@ -3,7 +3,7 @@ import { qrSvg } from '../static/framework/kit/room.js';
 import { esc, render } from '../static/framework/kit/ui.js';
 import { LEVELS, MAX_PLAYERS, MIN_PLAYERS, ZONES } from './game.js';
 import { bgm, load, play } from './sound.js';
-import { SubView, colorOf } from './sub.js';
+import { SubView, colorOf, crewImage } from './sub.js';
 
 const YELL = 1500, BANNER = 2600;
 
@@ -29,7 +29,7 @@ export function startHost({ root, connect, url = null }) {
   });
 
   const who = (no) => state.players.find((p) => p.no === no);
-  const tag = (no) => `<b style="color:${colorOf(no)}">${esc(who(no)?.name ?? '')}</b>`;
+  const tag = (no) => `<b class="who" style="background:${colorOf(no)}">${esc(who(no)?.name ?? '')}</b>`;
 
   function happen(e) {
     const sound = { done: 'done', miss: 'miss', leak: 'leak', bighole: 'bighole', seal: 'seal', alarm: 'alarm', wave: 'wave', zone: 'zone', win: 'win', sink: 'sink' }[e.type];
@@ -53,11 +53,11 @@ export function startHost({ root, connect, url = null }) {
   function draw() {
     const { game, phase } = state, live = phase === 'PLAY';
     const aboard = state.players.filter((p) => (game && phase !== 'LOBBY' ? p.aboard : p.online));
+    const w = game?.wave;
     sub.setCrew(aboard.map((p) => ({
       ...p,
-      className: [p.leak && 'leaking', p.leak?.big && 'big', p.leak?.held && 'hold', yelling.get(p.no) > performance.now() && 'yell', !p.online && 'away', phase === 'RESULT' && (game.result.won ? 'cheer' : 'gloom')].filter(Boolean).join(' '),
+      className: [p.leak && 'leaking', p.leak?.big && 'big', p.leak?.held && 'hold', yelling.get(p.no) > performance.now() && 'yell', !p.online && 'away', phase === 'RESULT' && (game.result.won ? 'cheer' : 'gloom'), w?.hit && w.wet.includes(p.no) && 'gloom'].filter(Boolean).join(' '),
     })));
-    const w = game?.wave;
     sub.set({ water: phase === 'LOBBY' ? 0 : game.water, depth: phase === 'LOBBY' ? 2400 : game.depth, dir: w?.hit ? w.dir : 0 });
     root.dataset.end = phase === 'RESULT' ? (game.result.won ? 'won' : 'sunk') : '';
     root.toggleAttribute('data-danger', live && game.water >= 60);
@@ -96,7 +96,7 @@ export function startHost({ root, connect, url = null }) {
     return `<section class="report"><h1>${r.won ? '海面に出た！' : `水深${r.depth}mで沈没…`}</h1>
       <p>${r.seconds}秒で、伝わった指示 <b>${r.done}</b>、放置 <b>${r.missed}</b></p>
       ${r.blame.length && !r.won ? `<div class="blame"><h2>最後に放置されたのは</h2><ul>${r.blame.map((b) => `<li>「${esc(b.name)}を${b.verb}」<span>担当 ${tag(b.owner)}　叫んだ人 ${tag(b.reader)}</span></li>`).join('')}</ul></div>` : ''}
-      <ul class="medals">${r.titles.map((t) => `<li style="--c:${colorOf(t.no)}"><small>${esc(who(t.no)?.name ?? '')}</small><strong>${t.title}</strong><span>${t.text}</span></li>`).join('')}</ul>
+      <ul class="medals">${r.titles.map((t) => `<li style="--c:${colorOf(t.no)}"><i style="background-image:url(${crewImage(t.no)});background-position-x:${r.won ? 0 : 100}%"></i><small>${esc(who(t.no)?.name ?? '')}</small><strong>${t.title}</strong><span>${t.text}</span></li>`).join('')}</ul>
       <div class="again">${up ? act('HARDER', `「${LEVELS[state.level + 1]}」でもう一度`) : act('START', 'すぐもう一回')}${up ? act('START', '同じ船でもう一度', 'sub') : ''}${act('RESET', '最初に戻る', 'link')}</div></section>`;
   }
 

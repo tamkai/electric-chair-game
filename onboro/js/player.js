@@ -4,7 +4,7 @@ import { esc, render, renderForm } from '../static/framework/kit/ui.js';
 import { Holes, Panel } from './controls.js';
 import { MAX_NAME, MAX_PLAYERS, ZONES } from './game.js';
 import { load, play } from './sound.js';
-import { colorOf } from './sub.js';
+import { colorOf, crewImage } from './sub.js';
 import { Tilt } from './tilt.js';
 import { DIR_NAME } from './words.js';
 
@@ -94,6 +94,9 @@ export function startPlayer({ root, connect }) {
     render(order, `<small>声に出して読む</small><strong>${esc(o.name)}を<em>${o.verb}</em></strong>${state.solo ? `<button type="button" class="call" data-act="SHOUT" ${o.shouted ? 'disabled' : ''}>${o.shouted ? '叫んだ！' : 'みんなに叫ぶ'}</button>` : ''}<div class="fuse"><i></i></div>`);
   }
 
+  /** 自分のキャラ。pose は 0 ほほえむ、2 ばんざい、3 びしょぬれ。 */
+  const face = (pose) => `<i class="me" style="background-image:url(${crewImage(state.me.no)});background-position-x:${pose * 100 / 3}%"></i>`;
+
   function waiting() {
     const { me, game, phase } = state, others = state.players.filter((p) => p.online).length;
     const closed = state.host_client_id === null ? '<p class="notice">大きい画面（親機）が開いていません。</p>' : '';
@@ -102,11 +105,11 @@ export function startPlayer({ root, connect }) {
       return `${say('名前を書いて乗り組む', 'スマホは縦に持つ。音を出すと、もっと楽しい。')}
         <form><input name="name" maxlength="${MAX_NAME}" required autocomplete="nickname" aria-label="名前" value="${esc(me?.name ?? savedName())}">${button('join', '乗り組む').replace('type="button"', 'type="submit"')}</form>${closed}`;
     }
-    if (phase === 'LOBBY') return `${say(`${esc(me.name)}、乗船！`, '声が届く距離に集まって、出航を待つ。')}${try_it()}${button('edit', '名前を変える', 'link')}${closed}`;
+    if (phase === 'LOBBY') return `${face(0)}${say(`${esc(me.name)}、乗船！`, '声が届く距離に集まって、出航を待つ。')}${try_it()}${button('edit', '名前を変える', 'link')}${closed}`;
     if (phase === 'BREAK' && me.aboard) { const z = ZONES[game.zone]; return `${say(z.name, z.tip)}<p>${z.news}</p>`; }
     if (phase === 'RESULT' && me.aboard) {
       const r = game.result, t = r.titles.find((x) => x.no === me.no);
-      return `${say(r.won ? '海面に出た！' : '沈没…')}${t ? `<div class="medal"><small>あなたは</small><strong>${t.title}</strong><span>${t.text}</span></div>` : ''}${button('START', 'すぐもう一回')}${closed}`;
+      return `${face(r.won ? 2 : 3)}${say(r.won ? '海面に出た！' : '沈没…')}${t ? `<div class="medal"><small>あなたは</small><strong>${t.title}</strong><span>${t.text}</span></div>` : ''}${button('START', 'すぐもう一回')}${closed}`;
     }
     return say('次の区間から乗り組みます', '大きい画面で応援してください。');
   }

@@ -3,12 +3,13 @@ import { esc } from '../static/framework/kit/ui.js';
 import { play } from './sound.js';
 
 const buzz = (ms) => navigator.vibrate?.(ms);
+const img = (name, x, y, w, h) => `<image href="${new URL(`../img/${name}.webp`, import.meta.url).href}" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
 const ART = {
-  switch: '<svg viewBox="0 0 120 120"><rect x="50" y="8" width="44" height="104" rx="12" class="base"/><text x="24" y="38">入</text><text x="24" y="100">切</text><g class="move"><rect x="65" y="36" width="14" height="28" class="metal"/><rect x="40" y="14" width="64" height="26" rx="13" class="red"/></g></svg>',
-  lever: '<svg viewBox="0 0 120 120"><rect x="52" y="10" width="16" height="100" rx="8" class="base"/><g class="marks"><text x="24" y="28">3</text><text x="24" y="67">2</text><text x="24" y="106">1</text></g><g class="move"><rect x="34" y="-14" width="64" height="28" rx="14" class="red"/></g></svg>',
-  valve: '<svg viewBox="0 0 120 120"><g class="move"><circle cx="60" cy="60" r="42" class="ring"/><path d="M60 18V102M18 60H102" class="spoke"/><circle cx="60" cy="18" r="10" class="red"/><circle cx="60" cy="60" r="13" class="metal"/></g></svg>',
-  pump: '<svg viewBox="0 0 120 120"><rect x="28" y="66" width="64" height="44" rx="8" class="base"/><g class="move"><rect x="54" y="26" width="12" height="46" class="metal"/><rect x="26" y="12" width="68" height="22" rx="11" class="red"/></g></svg>',
-  rope: '<svg viewBox="0 0 120 120"><rect x="36" y="0" width="48" height="12" class="base"/><g class="move"><path d="M60 -90V66" class="cord"/><path d="M60 62l-20 34q20 14 40 0z" class="red"/></g></svg>',
+  switch: `<svg viewBox="0 0 120 120"><rect x="44" y="26" width="56" height="68" rx="14" class="base"/><rect x="63" y="38" width="18" height="44" rx="9" class="slot"/><text x="20" y="34">入</text><text x="20" y="102">切</text><g class="move">${img('toggle', 42, 0, 60, 68)}</g></svg>`,
+  lever: `<svg viewBox="0 0 120 120"><rect x="57" y="8" width="18" height="104" rx="9" class="slot"/><path d="M44 21H88M44 60H88M44 99H88" class="mark"/><text x="22" y="30">3</text><text x="22" y="69">2</text><text x="22" y="108">1</text><g class="move">${img('knob', 32, -19, 68, 38)}</g></svg>`,
+  valve: `<svg viewBox="0 0 120 120"><g class="move">${img('valve', 6, 6, 108, 108)}</g></svg>`,
+  pump: `<svg viewBox="0 0 120 120"><g class="move">${img('pump', 14, 2, 92, 76)}</g><rect x="28" y="66" width="64" height="48" rx="10" class="base"/><rect x="44" y="64" width="32" height="10" rx="5" class="slot"/></svg>`,
+  rope: `<svg viewBox="0 0 120 120"><g class="move"><path d="M60 -90V8" class="cord"/>${img('rope', 20, 0, 80, 92)}</g></svg>`,
 };
 const STATE = { switch: ['切', '入'], valve: ['閉', '開'], lever: { 1: '1', 2: '2', 3: '3' }, pump: '連打', rope: '下に引く' };
 
@@ -121,7 +122,7 @@ export class Holes {
       hole.className = 'hole';
       hole.setAttribute('aria-label', '水漏れの穴。押さえ続ける');
       hole.style.cssText = `left:${x * 100}%;top:${y * 100}%`;
-      hole.innerHTML = '<svg viewBox="-60 -60 120 120"><g class="jet"><path d="M0 0L-52 -40M0 0L-12 -66M0 0L40 -52M0 0L64 -4M0 0L38 46M0 0L-22 60M0 0L-62 18"/></g><path class="rip" d="M-30 -8l10 -18 12 8 10 -16 12 14 18 -2 -4 18 10 12 -16 8 -2 16 -16 -6 -12 12 -8 -16 -18 0 8 -14z"/><circle class="track" r="46"/><circle class="done" r="46" pathLength="100"/></svg>';
+      hole.innerHTML = `<svg viewBox="-60 -60 120 120"><g class="jet"><path d="M0 0L-52 -40M0 0L-12 -66M0 0L40 -52M0 0L64 -4M0 0L38 46M0 0L-22 60M0 0L-62 18"/></g>${img('hole', -46, -46, 92, 92)}<ellipse class="finger" rx="25" ry="29"/><circle class="track" r="50"/><circle class="done" r="50" pathLength="100"/></svg>`;
       const let_go = (e) => { if (fingers.delete(e.pointerId)) { hole.classList.toggle('plugged', [...fingers.values()].includes(i)); tell(); } };
       hole.addEventListener('pointerdown', (e) => { hole.setPointerCapture(e.pointerId); fingers.set(e.pointerId, i); hole.classList.add('plugged'); play('thump'); buzz(20); tell(); });
       hole.addEventListener('pointermove', (e) => { // 指がずれたら水が出る
