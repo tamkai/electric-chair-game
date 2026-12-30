@@ -1,0 +1,149 @@
+/** スマホの操作画面。上に指示、下に自分の装置。水漏れの穴は装置の上に重なる。 */
+import { saveName, savedName } from '../static/framework/kit/room.js';
+import { esc, render, renderForm } from '../static/framework/kit/ui.js';
+import { Holes, Panel } from './controls.js';
+import { MAX_NAME, MAX_PLAYERS, ZONES } from './game.js';
+import { play } from './sound.js';
+import { colorOf } from './sub.js';
+import { Tilt } from './tilt.js';
+import { DIR_NAME } from './words.js';
+
+export function startPlayer({ root, connect }) {
+  root.innerHTML = '<div class="bilge"></div><section class="order" aria-live="polite"></section><section class="desk"><div class="devices"></div><div class="holes"></div></section><section class="panel"><h1>つないでいます…</h1></section><div class="flash" aria-hidden="true"></div>';
+  const [bilge, order, desk, panel, flash] = root.children;
+  const send = (type, data) => net.send(type, data);
+  const devices = new Panel(desk.firstChild, send), holes = new Holes(desk.lastChild, send);
+  const tilt = new Tilt((dir) => { send('TILT', { dir }); draw(); });
+  const vibrate = (pattern) => navigator.vibrate?.(pattern);
+  let state = null, editing = false, seen = null, fuse = null, pressed = 0;
+
+  root.addEventListener('pointerdown', () => tilt.ask());
+  root.addEventListener('click', () => tilt.ask()); // iPhone は click でないと許可を求められないことがある
+  // 長押しのメニューや、2本指の拡大で操作が途切れないように
+  root.addEventListener('contextmenu', (e) => e.preventDefault());
+  desk.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+  addEventListener('gesturestart', (e) => e.preventDefault());
+
+  const net = connect({
+    onState(next) {
+      const first = !state;
+      state = next;
+      root.dataset.phase = state.phase;
+      const { game, me } = state, last = game?.events.at(-1)?.seq ?? 0;
+      if (first || seen > last) seen = last;
+      for (const e of game?.events.filter((e) => e.seq > seen) ?? []) { seen = e.seq; if (me?.aboard) happen(e); }
+      draw();
+    },
+  });
+
+  function happen(e) {
+    const mine = e.no === state.me.no, read = e.reader === state.me.no;
+    if (e.type === 'done') {
+      if (mine) { devices.glow(e.control); play('good'); }
+      if (read) blink('good', '伝わった！');
+    }
+    if (e.type === 'miss' && (mine || read)) { vibrate(200); blink('bad', mine ? `${e.name}は、あなたの担当！` : '間に合わなかった…'); }
+    if (['leak', 'bighole'].includes(e.type) && mine) { vibrate([120, 60, 120]); play('leak'); }
+    if (e.type === 'seal' && mine) { play('seal'); blink('good', 'ふさがった！'); }
+    if (e.type === 'alarm') vibrate([80, 60, 80]);
+    if (e.type === 'wave') { const wet = e.wet.includes(state.me.no); vibrate(wet ? 400 : 60); blink(wet ? 'bad' : 'good', wet ? 'ずぶぬれ！' : '乗りこえた！'); }
+  }
+
+  function blink(kind, text) {
+    flash.className = 'flash';
+    void flash.offsetWidth;
+    flash.textContent = text;
+    flash.className = `flash on ${kind}`;
+  }
+
+  const say = (title, note = '', extra = '') => `<h1>${title}</h1>${note ? `<p>${note}</p>` : ''}${extra}`;
+  const button = (action, label, kind = 'main') => `<button type="button" class="btn btn-${kind}" data-act="${action}">${label}</button>`;
+
+  function draw() {
+    if (!state) return;
+    const { me, game, phase } = state, live = phase === 'PLAY' && me?.aboard && game.mine;
+    root.toggleAttribute('data-live', !!live);
+    root.style.setProperty('--c', me ? colorOf(me.no) : '');
+    bilge.style.height = `${live ? Math.min(100, game.water) : 0}%`;
+    order.hidden = desk.hidden = !live;
+    panel.hidden = !!live;
+    if (!live) { holes.set(null); renderForm(panel, waiting()); return; }
+    devices.set(`${state.voyage}:${game.zone}`, game.mine.controls);
+    holes.set(game.mine.leak);
+    drawOrder(game);
+  }
+
+  function drawOrder({ wave: w, mine }) {
+    order.className = `order ${w ? 'wave' : ''} ${w?.dir && !w.hit ? 'known' : ''} ${mine.order?.shouted ? 'shouted' : ''}`;
+    if (w) {
+      fuse = w.hit ? null : { id: 'wave', end: performance.now() + w.left * 1000, total: w.total };
+      const lookout = w.lookout === state.me.no, dir = tilt.works ? tilt.dir : pressed;
+      const lean = tilt.works
+        ? `<div class="level" data-dir="${dir}"><i></i><span>${dir ? `${DIR_NAME[dir]}に傾けている` : 'スマホを左右に傾ける'}</span></div>`
+        : `<div class="lean">${[-1, 1].map((d) => `<button type="button" data-lean="${d}" aria-pressed="${dir === d}">${d < 0 ? '◀ 左' : '右 ▶'}</button>`).join('')}</div>`;
+      const call = lookout ? (state.solo ? `<button type="button" class="call" data-act="SHOUT">「${DIR_NAME[w.dir]}に傾けろ！」と叫ぶ</button>` : '<small>見張りはあなた！ みんなに叫べ</small>') : '';
+      render(order, w.hit ? '<strong>ザッパーン！</strong>' : `<small>大波が来る！</small><strong>${w.dir ? `${w.dir < 0 ? '◀ ' : ''}${DIR_NAME[w.dir]}に傾けろ！${w.dir > 0 ? ' ▶' : ''}` : '見張りに、向きを聞け！'}</strong>${call}${lean}<div class="fuse"><i></i></div>`);
+      return;
+    }
+    pressed = 0;
+    const o = mine.order;
+    if (!o) { fuse = null; render(order, '<small>次の指示を待っている…</small>'); return; }
+    fuse = { id: o.id, end: performance.now() + o.left * 1000, total: o.total };
+    render(order, `<small>声に出して読む</small><strong>${esc(o.name)}を<em>${o.verb}</em></strong>${state.solo ? `<button type="button" class="call" data-act="SHOUT" ${o.shouted ? 'disabled' : ''}>${o.shouted ? '叫んだ！' : 'みんなに叫ぶ'}</button>` : ''}<div class="fuse"><i></i></div>`);
+  }
+
+  function waiting() {
+    const { me, game, phase } = state, others = state.players.filter((p) => p.online).length;
+    const closed = state.host_client_id === null ? '<p class="notice">大きい画面（親機）が開いていません。</p>' : '';
+    if (!me && others >= MAX_PLAYERS) return say('満員です', `乗れるのは${MAX_PLAYERS}人まで。大きい画面で応援してください。`);
+    if (!me || editing) {
+      return `${say('名前を書いて乗り組む', 'スマホは縦に持つ。音を出すと、もっと楽しい。')}
+        <form><input name="name" maxlength="${MAX_NAME}" required autocomplete="nickname" aria-label="名前" value="${esc(me?.name ?? savedName())}">${button('join', '乗り組む').replace('type="button"', 'type="submit"')}</form>${closed}`;
+    }
+    if (phase === 'LOBBY') return `${say(`${esc(me.name)}、乗船！`, '声が届く距離に集まって、出航を待つ。')}${try_it()}${button('edit', '名前を変える', 'link')}${closed}`;
+    if (phase === 'BREAK' && me.aboard) { const z = ZONES[game.zone]; return `${say(z.name, z.tip)}<p>${z.news}</p>`; }
+    if (phase === 'RESULT' && me.aboard) {
+      const r = game.result, t = r.titles.find((x) => x.no === me.no);
+      return `${say(r.won ? '海面に出た！' : '沈没…')}${t ? `<div class="medal"><small>あなたは</small><strong>${t.title}</strong><span>${t.text}</span></div>` : ''}${button('START', 'すぐもう一回')}${closed}`;
+    }
+    return say('次の区間から乗り組みます', '大きい画面で応援してください。');
+  }
+
+  const try_it = () => `<div class="level" data-dir="${tilt.dir}"><i></i><span>${tilt.works ? 'スマホを左右に傾けてみる' : '傾きが使えない端末では、大波のときにボタンが出る'}</span></div>`;
+
+  let last = 0;
+  (function frame(t = 0) {
+    requestAnimationFrame(frame);
+    holes.frame();
+    root.style.setProperty('--lean', `${-tilt.angle}deg`);
+    if (fuse && t - last > 60) {
+      last = t;
+      const left = Math.max(0, (fuse.end - performance.now()) / 1000);
+      order.style.setProperty('--left', `${100 * left / fuse.total}%`);
+      order.toggleAttribute('data-hurry', left < 4);
+    }
+  })();
+  let worked = false;
+  setInterval(() => { if (tilt.works !== worked) { worked = tilt.works; draw(); } }, 300);
+
+  root.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = new FormData(e.target).get('name').trim();
+    if (!name) return;
+    saveName(name);
+    editing = false;
+    send('JOIN', { name });
+  });
+  root.addEventListener('pointerdown', ({ target }) => {
+    const lean = target.closest('[data-lean]');
+    if (!lean) return;
+    pressed = Number(lean.dataset.lean);
+    send('TILT', { dir: pressed });
+    draw();
+  });
+  root.addEventListener('click', ({ target }) => {
+    const b = target.closest('[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'edit') { editing = true; draw(); } else if (b.dataset.act !== 'join') send(b.dataset.act);
+  });
+}

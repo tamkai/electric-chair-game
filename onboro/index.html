@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>沈むな！おんぼろ潜水艦</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@700&display=swap" rel="stylesheet">
+    <link href="css/onboro.css" rel="stylesheet">
+</head>
+<body class="entry">
+    <main>
+        <div class="sea" id="sea"></div>
+        <h1><small>沈むな！</small>おんぼろ潜水艦</h1>
+        <p>叫んで、押さえて、傾けて、海面を目指す協力ゲーム。2〜8人、1回3分くらい。</p>
+        <nav><button type="button" class="btn btn-main" id="open">みんなで乗る</button><a class="btn btn-sub" href="solo.html">ひとりで試す（CPUと）</a></nav>
+        <p>iPadやPCを大きい画面にして、スマホで参加します。</p>
+    </main>
+    <script type="module">
+        import { SubView } from './js/sub.js';
+        import { newRoomId } from './static/framework/kit/room.js';
+        const sub = new SubView(document.getElementById('sea'));
+        sub.setCrew([1, 2, 3, 4].map((no) => ({ no, name: '', className: no === 2 ? 'leaking hold' : no === 3 ? 'yell' : '' })));
+        sub.set({ water: 16, depth: 1700 });
+        document.getElementById('open').addEventListener('click', () => { location.href = 'host/' + newRoomId(); });
+    </script>
+</body>
+</html>
