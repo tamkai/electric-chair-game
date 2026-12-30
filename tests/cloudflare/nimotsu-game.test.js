@@ -12,7 +12,7 @@ function table(n) {
   t.act = (who, type, data = {}) => handle(room, who, type, data, { host: who === 'HOST', here: t.here });
   t.next = (s) => { wait(s); return t.act('P-1', 'TICK'); };
   t.owner = (shape) => Object.keys(room.shelves).find((id) => room.shelves[id].includes(shape));
-  t.deliver = (from) => { const { shape } = room.slips[from]; return t.act(t.owner(shape), 'TAP', { shape }); };
+  t.deliver = (from) => { const { shape } = room.slips[from][0]; return t.act(t.owner(shape), 'TAP', { shape, to: room.players[from].no }); };
   for (const id of ids) { t.act(id, 'JOIN', { name: id }); t.here.push(id); }
   return t;
 }
@@ -27,7 +27,7 @@ test('棚は重ならず、伝票の形は必ずほかの人の棚にある。�
     assert.equal(new Set(all).size, n * shelfSize(n));
     assert.ok(all.length <= SHAPES.length);
     for (let i = 0; i < 200; i++) {
-      const slips = Object.entries(room.slips);
+      const slips = Object.entries(room.slips).map(([id, [s]]) => [id, s]);
       assert.equal(slips.length, n);
       assert.equal(new Set(slips.map(([, s]) => s.shape)).size, n);
       for (const [id, s] of slips) assert.notEqual(t.owner(s.shape), id);
@@ -40,17 +40,17 @@ test('棚は重ならず、伝票の形は必ずほかの人の棚にある。�
 test('まちがえると1個減り、少しの間だけ棚が使えない。届いた直後の同じ形は、まちがいにしない', () => {
   const t = table(2), { room } = t;
   t.act('HOST', 'START'); t.next(TIME.first);
-  const { shape } = room.slips['P-1'];
-  t.act('P-2', 'TAP', { shape });
-  if (room.slips['P-1'].shape !== shape) assert.equal(t.act('P-2', 'TAP', { shape }), false);
-  const wrong = room.shelves['P-2'].find((s) => s !== room.slips['P-1'].shape && s !== shape);
-  assert.ok(t.act('P-2', 'TAP', { shape: wrong }));
+  const { shape } = room.slips['P-1'][0];
+  t.act('P-2', 'TAP', { shape, to: 1 });
+  if (room.slips['P-1'][0].shape !== shape) assert.equal(t.act('P-2', 'TAP', { shape, to: 1 }), false);
+  const wrong = room.shelves['P-2'].find((s) => s !== room.slips['P-1'][0].shape && s !== shape);
+  assert.ok(t.act('P-2', 'TAP', { shape: wrong, to: 1 }));
   assert.equal(viewFor(room, 'P-1', { here: t.here }).score, 0);
   assert.equal(t.deliver('P-1'), false);
   wait(LOCK);
   assert.ok(t.deliver('P-1'));
-  assert.equal(t.act('P-2', 'TAP', { shape: room.shelves['P-1'][0] }), false); // 人の棚は押せない
-  assert.equal(t.act('P-2', 'TAP', { shape: 'x' }), false);
+  assert.equal(t.act('P-2', 'TAP', { shape: room.shelves['P-1'][0], to: 1 }), false); // 人の棚は押せない
+  assert.equal(t.act('P-2', 'TAP', { shape: 'x', to: 1 }), false);
 });
 
 test('伝票の形は本人にしか送らず、会議で見せるのは届いた形だけ', () => {
@@ -58,10 +58,10 @@ test('伝票の形は本人にしか送らず、会議で見せるのは届い�
   t.act('HOST', 'START'); t.next(TIME.first);
   for (const id of ['HOST', 'P-2']) {
     const view = viewFor(room, id, { here: t.here });
-    assert.equal(view.me?.slip ?? null, id === 'HOST' ? null : room.slips[id].shape);
+    assert.deepEqual(view.me?.slips ?? null, id === 'HOST' ? null : [room.slips[id][0].shape]);
     assert.ok(!('slips' in view) && !('shelves' in view) && view.shapes === null);
   }
-  const { shape } = room.slips['P-1'];
+  const { shape } = room.slips['P-1'][0];
   t.deliver('P-1');
   t.next(TIME.play);
   assert.equal(room.phase, 'MEET');
@@ -86,6 +86,8 @@ test('5回で終わり、棚は最後まで同じ。伸びた倍率と、いち�
   assert.equal(report.times, 4);
   assert.deepEqual(report.jump, { to: 3, gain: 5 });
   assert.equal(report.shrunk.length, 3);
+  assert.equal(report.links.reduce((sum, l) => sum + l.count, 0), 39);
+  assert.ok(report.links.every((l) => l.pair[0] < l.pair[1]));
   assert.ok(t.act('HOST', 'START'));
   assert.equal(room.round, 1);
   assert.equal(room.rounds.length, 0);
@@ -96,7 +98,7 @@ test('抜けた人の棚にある形は出し直し、途中参加の人は次�
   t.act('HOST', 'START'); t.next(TIME.first);
   t.here = ['P-1', 'P-2'];
   repair(room, t.here);
-  for (const id of t.here) assert.notEqual(t.owner(room.slips[id].shape), 'P-3');
+  for (const id of t.here) assert.notEqual(t.owner(room.slips[id][0].shape), 'P-3');
   t.act('P-4', 'JOIN', { name: 'あと' });
   t.here.push('P-4');
   assert.equal(viewFor(room, 'P-4', { here: t.here }).me.shelf, null);
@@ -111,11 +113,11 @@ test('抜けた人の棚にある形は出し直し、途中参加の人は次�
 test('会議は延ばせる。1人だけになったら次の回へ進まない。伝わらない伝票は後まわしにできる', () => {
   const t = table(2), { room } = t;
   t.act('HOST', 'START'); t.next(TIME.first);
-  const { shape } = room.slips['P-1'];
+  const { shape } = room.slips['P-1'][0];
   assert.equal(t.act('P-1', 'SKIP'), false);
   wait(SKIP_AFTER);
   assert.ok(t.act('P-1', 'SKIP'));
-  assert.notEqual(room.slips['P-1'].shape, shape);
+  assert.notEqual(room.slips['P-1'][0].shape, shape);
   t.next(TIME.play);
   t.act('HOST', 'MORE');
   assert.equal(t.next(TIME.meet), false);
@@ -124,4 +126,76 @@ test('会議は延ばせる。1人だけになったら次の回へ進まない�
   t.here = ['P-1', 'P-2'];
   assert.ok(t.act('P-1', 'TICK'));
   assert.equal(room.round, 2);
+});
+
+test('伝え役を決めると、伝票の総数は変えずに集まる。棚は全員が持ち、伝え役は必ず1人残る', () => {
+  for (const [n, quiet, expected] of [[3, [2, 3], [3]], [4, [3, 4], [2, 2]], [5, [4, 5], [2, 2, 1]], [8, [3, 4, 5, 6, 7, 8], [4, 4]]]) {
+    const t = table(n), { room } = t;
+    for (const no of quiet) assert.ok(t.act('HOST', 'TELLER', { no }));
+    t.act('HOST', 'START'); t.next(TIME.first);
+    assert.equal(Object.keys(room.shelves).length, n);
+    for (let i = 0; i < 100; i++) {
+      assert.deepEqual(Object.values(room.slips).map((s) => s.length), expected);
+      const all = Object.entries(room.slips).flatMap(([id, l]) => l.map((s) => { assert.notEqual(t.owner(s.shape), id); return s.shape; }));
+      assert.equal(new Set(all).size, all.length);
+      assert.ok(t.deliver('P-1'));
+    }
+    t.next(TIME.play);
+    assert.equal(room.rounds[0].tellers, expected.length);
+    const shelves = structuredClone(room.shelves);
+    assert.ok(t.act('HOST', 'EVERYONE')); // 会議で変えても、棚は同じまま
+    t.act('HOST', 'NEXT'); t.next(TIME.ready);
+    assert.deepEqual(room.shelves, shelves);
+    assert.deepEqual(Object.values(room.slips).map((s) => s.length), Array(n).fill(1));
+    assert.equal(t.act('HOST', 'TELLER', { no: 1 }), false); // 配達中は変えられない
+  }
+  const t = table(2);
+  assert.ok(t.act('HOST', 'TELLER', { no: 1 }));
+  assert.equal(t.act('HOST', 'TELLER', { no: 2 }), false);
+});
+
+test('伝え役が全員抜けたら、残った人に伝票を配る', () => {
+  const t = table(4), { room } = t;
+  for (const no of [2, 3, 4]) t.act('HOST', 'TELLER', { no });
+  t.act('HOST', 'START'); t.next(TIME.first);
+  t.here = ['P-2', 'P-3', 'P-4'];
+  assert.ok(repair(room, t.here));
+  for (const id of t.here) assert.ok(room.slips[id].length === 1 && t.here.includes(t.owner(room.slips[id][0].shape)));
+});
+
+test('形が合っていても、宛先がちがえばまちがい。予告の形は、まだ送れないがまちがいにはしない', () => {
+  const t = table(4), { room } = t;
+  t.act('HOST', 'START'); t.next(TIME.first);
+  const { shape } = room.slips['P-1'][0], owner = t.owner(shape), other = ['P-2', 'P-3', 'P-4'].find((id) => id !== owner);
+  assert.deepEqual(viewFor(room, owner, { here: t.here }).me.targets, t.here.filter((id) => id !== owner).map((id) => room.players[id].no));
+  assert.ok(t.act(owner, 'TAP', { shape, to: room.players[other].no }));
+  assert.deepEqual([room.sent, room.missed], [0, 1]);
+  wait(LOCK);
+  assert.equal(t.act(owner, 'TAP', { shape }), false); // 宛先がない
+  assert.ok(t.act(owner, 'TAP', { shape, to: 1 }));
+  assert.equal(room.sent, 1);
+  t.next(TIME.play);
+  for (const no of [2, 3, 4]) t.act('HOST', 'TELLER', { no });
+  t.act('HOST', 'NEXT'); t.next(TIME.ready);
+  const [first, second] = room.slips['P-1'].map((s) => s.shape);
+  t.act(t.owner(second), 'TAP', { shape: second, to: 1 });
+  assert.deepEqual([room.sent, room.missed, room.last.type], [0, 0, 'early']);
+  wait(SKIP_AFTER);
+  assert.ok(t.act('P-1', 'SKIP'));
+  assert.equal(room.slips['P-1'][0].shape, second);
+  assert.equal(room.slips['P-1'].at(-1).shape, first);
+});
+
+test('声を聞かずに押したときに当たるのは、2人で6回に1回、4人で12回に1回くらい', () => {
+  for (const [n, expected] of [[2, 1 / 6], [4, 1 / 12], [8, 1 / 21]]) {
+    const t = table(n), { room } = t, tries = 6000;
+    t.act('HOST', 'START'); t.next(TIME.first);
+    room.endsAt = Infinity;
+    for (let i = 0; i < tries; i++) {
+      const who = `P-${1 + (i % n)}`, shelf = room.shelves[who], others = t.here.filter((id) => id !== who);
+      wait(LOCK);
+      t.act(who, 'TAP', { shape: shelf[Math.floor(Math.random() * shelf.length)], to: room.players[others[Math.floor(Math.random() * others.length)]].no });
+    }
+    assert.ok(Math.abs(room.sent / tries - expected) < 0.03, `${n}人: ${room.sent / tries}`);
+  }
 });

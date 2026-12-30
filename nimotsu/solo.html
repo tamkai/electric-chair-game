@@ -10,21 +10,43 @@
     <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap" rel="stylesheet">
     <link href="css/nimotsu.css" rel="stylesheet">
 </head>
-<body class="peek" data-show="A">
-    <nav><button type="button" data-tab="host">iPad</button><button type="button" data-tab="A">カイのスマホ</button><button type="button" data-tab="B">ミナのスマホ</button></nav>
-    <main><div class="screen host" id="host"></div><div class="screen phone" id="A"></div><div class="screen phone" id="B"></div></main>
+<body class="peek">
+    <nav><button type="button" data-tab="host">iPad</button><button type="button" data-tab="you">あなたのスマホ</button></nav>
+    <main>
+        <div class="screen host" id="host"></div>
+        <div class="you" id="you"><div class="voices"><p>仲間の声の代わり（本番では、ここは声だけ）</p><ul id="voices"></ul></div><div class="screen phone" id="phone"></div></div>
+    </main>
     <script type="module">
         import { startHost } from './js/host.js';
         import { LocalRoom } from './js/local-room.js';
         import { startPlayer } from './js/player.js';
-        const room = new LocalRoom();
+        import { shape } from './js/shapes.js';
+        import { render } from './static/framework/kit/ui.js';
+        const ME = 'P-1', mates = { 'P-2': 'ミナ', 'P-3': 'ソウ', 'P-4': 'ゆき' }, room = new LocalRoom();
         startHost({ root: document.getElementById('host'), connect: room.connect('HOST-1') });
-        startPlayer({ root: document.getElementById('A'), connect: room.connect('P-A') });
-        startPlayer({ root: document.getElementById('B'), connect: room.connect('P-B') });
-        queueMicrotask(() => { room.act('P-A', 'JOIN', { name: 'カイ' }); room.act('P-B', 'JOIN', { name: 'ミナ' }); });
-        const show = (id) => { document.body.dataset.show = id; for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-pressed', b.dataset.tab === id); };
+        startPlayer({ root: document.getElementById('phone'), connect: room.connect(ME) });
+        for (const id in mates) room.connect(id)({ onState() {} });
+        queueMicrotask(() => { room.act(ME, 'JOIN', { name: 'カイ' }); for (const id in mates) room.act(id, 'JOIN', { name: mates[id] }); });
+
+        const show = (id) => {
+            for (const el of document.querySelectorAll('main > *')) el.classList.toggle('on', el.id === id);
+            for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-pressed', b.dataset.tab === id);
+        };
         document.querySelector('nav').addEventListener('click', ({ target }) => target.dataset.tab && show(target.dataset.tab));
         show('host');
+
+        // 仲間の声は吹き出しで見せる。あなたの棚にない形は、しばらくすると仲間どうしで送り合う
+        let phase = '';
+        setInterval(() => {
+            const { players, slips, shelves } = room.room, { phase: now } = room.room;
+            if (now !== phase) { if (now === 'PLAY') show('you'); if (now === 'MEET' || now === 'REPORT') show('host'); phase = now; }
+            render(document.getElementById('voices'), Object.keys(mates).map((id) => `<li>${mates[id]}${now === 'PLAY' && slips[id]?.[0] ? shape(slips[id][0].shape) : ''}</li>`).join(''));
+            if (now !== 'PLAY') return;
+            for (const [id, [slip]] of Object.entries(slips)) {
+                const owner = slip && Object.keys(shelves).find((o) => shelves[o].includes(slip.shape));
+                if (slip && owner !== ME && Date.now() / 1000 - slip.at > 6) { room.act(owner, 'TAP', { shape: slip.shape, to: players[id].no }); break; }
+            }
+        }, 300);
     </script>
 </body>
 </html>

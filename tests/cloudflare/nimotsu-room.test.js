@@ -27,17 +27,17 @@ test('親機とスマホ3台で始め、相手の棚から届く。抜けた人�
   await host.until((s) => s.phase === 'READY');
   await sleep(TIME.first * 1000 + 100);
   phones[0].send('TICK');
-  for (const p of phones) await p.until((s) => s.phase === 'PLAY' && s.me.slip !== null);
-  const { slip } = phones[0].state.me;
-  phones.find((p) => p.state.me.shelf.includes(slip)).send('TAP', { shape: slip });
+  for (const p of phones) await p.until((s) => s.phase === 'PLAY' && s.me.slips.length);
+  const slip = phones[0].state.me.slips[0];
+  phones.find((p) => p.state.me.shelf.includes(slip)).send('TAP', { shape: slip, to: 1 });
   await host.until((s) => s.sent === 1 && s.last.shape === slip);
   assert.equal(host.state.me, null);
 
   const { shelf } = phones[2].state.me;
   phones[2].close();
   await host.until((s) => !s.players.find((p) => p.no === 3).online);
-  await phones[0].until((s) => !shelf.includes(s.me.slip));
+  await phones[0].until((s) => !shelf.includes(s.me.slips[0]));
   phones[2] = await open('BOX', 'P-3');
-  await phones[2].until((s) => s.me.slip !== null);
+  await phones[2].until((s) => s.me.slips.length);
   assert.deepEqual(phones[2].state.me.shelf, shelf);
 });
