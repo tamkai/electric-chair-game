@@ -17,7 +17,9 @@ export class OnboroRoom extends BaseRoom {
   handle(who, type, data) {
     const changed = handle(this.room, who, type, data, { host: isHost(who), here: this.here() });
     this.wind();
-    return changed;
+    if (type !== 'CHEER') return changed;
+    if (changed) this.broadcast(); // 喜ぶ連打は、保存しないで配るだけ（書き込みの無料枠のため）
+    return false;
   }
 
   /** 航海中だけ時計を動かす。誰もいなくなったら止め、戻ってきたら続きから。 */
