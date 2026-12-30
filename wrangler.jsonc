@@ -18,7 +18,9 @@
     { "pattern": "games.metacreative.space/hitorichigai", "zone_name": "metacreative.space" },
     { "pattern": "games.metacreative.space/hitorichigai/*", "zone_name": "metacreative.space" },
     { "pattern": "games.metacreative.space/hitsuji", "zone_name": "metacreative.space" },
-    { "pattern": "games.metacreative.space/hitsuji/*", "zone_name": "metacreative.space" }
+    { "pattern": "games.metacreative.space/hitsuji/*", "zone_name": "metacreative.space" },
+    { "pattern": "games.metacreative.space/nekodamashi", "zone_name": "metacreative.space" },
+    { "pattern": "games.metacreative.space/nekodamashi/*", "zone_name": "metacreative.space" }
   ],
   // 確認用に https://denki-isu.<アカウントのサブドメイン>.workers.dev でも開けるようにする
   "workers_dev": true,
@@ -31,7 +33,8 @@
     { "name": "MONOSASHI_ROOM", "class_name": "MonosashiRoom" },
     { "name": "HAMARI_ROOM", "class_name": "HamariRoom" },
     { "name": "HITORICHIGAI_ROOM", "class_name": "HitorichigaiRoom" },
-    { "name": "HITSUJI_ROOM", "class_name": "HitsujiRoom" }
+    { "name": "HITSUJI_ROOM", "class_name": "HitsujiRoom" },
+    { "name": "HAKO_ROOM", "class_name": "HakoRoom" }
   ] },
   // 無料プランで使えるのは SQLite 方式（new_sqlite_classes）だけ
   "migrations": [
@@ -41,7 +44,8 @@
     { "tag": "v4", "new_sqlite_classes": ["MonosashiRoom"] },
     { "tag": "v5", "new_sqlite_classes": ["HamariRoom"] },
     { "tag": "v6", "new_sqlite_classes": ["HitorichigaiRoom"] },
-    { "tag": "v7", "new_sqlite_classes": ["HitsujiRoom"] }
+    { "tag": "v7", "new_sqlite_classes": ["HitsujiRoom"] },
+    { "tag": "v8", "new_sqlite_classes": ["HakoRoom"] }
   ],
   "observability": { "enabled": true }
 }

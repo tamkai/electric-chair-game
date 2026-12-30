@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>ねこだましの猫たち</title>
+    <meta name="claude:search" content="ゲームに出てくる黒ネコの絵を、表情・しぐさ・前足ごとに動かして確かめるページ。ゆっくり再生と拡大ができる。キャラクターの動きの確認用。">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+    <link href="css/hako.css" rel="stylesheet">
+    <style>
+        #scene { flex: 1 1 300px; overflow: hidden; }
+        #scene svg { transition: scale .3s; transform-origin: 50% 45%; }
+        .zoom #scene svg { scale: 1.7; }
+        .keys { position: relative; z-index: 3; display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; padding-top: 10px; }
+        #kinds { flex: none; } #kinds button { flex: 1 1 0; }
+        .keys button { min-height: 46px; padding: 4px; border: 3px solid transparent; border-radius: 13px; background: var(--paper); color: var(--ink); font-weight: 900; font-size: 15px; }
+        .keys button[aria-pressed=true] { background: var(--me); }
+        .keys .opt { background: #4a2b86; color: #fff; } .keys .opt[aria-pressed=true] { border-color: #fff; background: #4a2b86; }
+        .slow #head, .slow #earL, .slow #earR, .slow .gaze, .slow .pupil, .slow .lid, .slow #box { transition-duration: 1.4s; }
+        .slow .t-blink .lid { animation-duration: 1.4s; } .slow #cat #head { animation-duration: .6s; }
+    </style>
+</head>
+<body>
+    <main id="app"><section id="scene" aria-label="クロ"></section><div class="faces" id="kinds"></div><div class="keys" id="keys"></div></main>
+    <script type="module">
+        import { portrait, scene } from './js/art.js';
+        import { CATS, LID, moveArm } from './js/cats.js';
+        const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), app = $('app');
+        const show = (kind) => { $('scene').innerHTML = scene(kind); };
+        show(q.get('c') ?? 'kuro');
+        const box = (x, y, z) => { $('box').style.transform = `translate(${x}px, ${y}px) scale(${z})`; }, gaze = (x, y) => { $('cat').style.setProperty('--px', `${x}px`); $('cat').style.setProperty('--py', `${y}px`); };
+        const ms = () => (app.classList.contains('slow') ? 1600 : 300);
+        const looks = { 'すまし顔': 'm-calm', 'にやり': 'm-happy', 'びっくり': 'm-shock', '目をそらす': 'm-calm t-away', '耳をふせる': 'm-calm t-ears', 'まばたき': 'm-calm t-blink', '黒こげ': 'm-soot' };
+        const arms = { 'ふたに手': [195, LID], '箱を押す': [195, 244], '前足を戻す': [] };
+        let look = 'すまし顔', timer = 0;
+        const button = (k, kind) => `<button type="button" data-${kind}="${k}" class="${kind === 'opt' ? 'opt' : ''}" aria-pressed="${k === look}">${k}</button>`;
+        $('keys').innerHTML = [...Object.keys(looks).map((k) => button(k, 'look')), ...Object.keys(arms).map((k) => button(k, 'arm')), ...['ゆっくり', '拡大'].map((k) => button(k, 'opt'))].join('');
+        const pose = (k) => {
+            look = k; $('cat').setAttribute('class', ''); void $('cat').getBoundingClientRect(); $('cat').setAttribute('class', looks[k]);
+            for (const b of document.querySelectorAll('[data-look]')) b.setAttribute('aria-pressed', b.dataset.look === k);
+        };
+        const reach = (k) => { moveArm(...(arms[k].length ? [...arms[k], ms()] : [undefined, undefined, ms()])); gaze(0, arms[k].length ? 9 : 3); clearTimeout(timer); if (k === '箱を押す') { box(195, 380, 1.2); timer = setTimeout(() => box(195, 306, .8), ms() + 900); } };
+        $('kinds').innerHTML = Object.entries(CATS).map(([k, c]) => `<button type="button" data-kind="${k}" aria-label="${c.name}">${portrait(k)}</button>`).join('');
+        $('kinds').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; show(b.dataset.kind); pose('すまし顔'); box(195, 306, .8); gaze(0, 3); });
+        $('keys').addEventListener('click', (e) => {
+            const b = e.target.closest('button'); if (!b) return;
+            if (b.dataset.look) pose(b.dataset.look);
+            if (b.dataset.arm) reach(b.dataset.arm);
+            if (b.dataset.opt) b.setAttribute('aria-pressed', app.classList.toggle(b.dataset.opt === '拡大' ? 'zoom' : 'slow'));
+        });
+        app.className = 'play'; pose(look); box(195, 306, .8); gaze(0, 3);
+    </script>
+</body>
+</html>

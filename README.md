@@ -171,3 +171,16 @@
     pip install pytest
     python -m pytest
     npm test    # Cloudflare 版
+
+## ねこだまし
+
+2人対戦の読み合いゲーム。スマホ2台、またはCPU（クロ）と遊びます。2人対戦では、自分の猫を6匹から選べます。大きい画面は使いません。
+`npm run dev` のあと `http://localhost:8787/nekodamashi/` を開きます。公開先は `games.metacreative.space/nekodamashi` です。
+
+| ファイル（`hako/js/`） | 役割 |
+| --- | --- |
+| `theme.js` | 名前、ことば、ネコの色。変えるときはここと、2つの HTML の `<title>` |
+| `rules.js` | 1本分のルール |
+| `match.js` | 部屋の進行と、だれに何を見せるか。Cloudflare の部屋（`cloudflare/hako-room.js`）とCPU対戦の両方が使う |
+| `local.js`・`cpu.js`・`odds.js` | CPU対戦 |
+| `play.js`・`art.js`・`sound.js` | 画面、絵、音 |
