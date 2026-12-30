@@ -84,6 +84,13 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .medals { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(11em, 1fr)); gap: .6em; } .medals li { background: var(--paper); color: var(--ink); border-radius: 12px; padding: .5em .8em; border-top: 8px solid var(--c); display: grid; } .medals strong { font-size: 1.25em; } .medals span { font-size: .85em; }
 .again { display: flex; flex-wrap: wrap; align-items: center; gap: .6em 1em; }
 
+/* iPad を縦に置いたとき */
+@container host (max-aspect-ratio: 1) and (min-height: 700px) {
+  .host[data-phase=LOBBY] .boat { inset: 2cqh 3cqw 62cqh; } .join { right: 0; left: 0; margin: auto; top: 38cqh; width: 29cqw; } .join p { margin-inline: -10cqw; } .join b { font-size: 24px; } .join span { font-size: 12px; }
+  .title { left: 5cqw; right: 5cqw; bottom: 17cqh; width: auto; text-align: center; } .title h1 { font-size: 10cqw; } .title p { font-size: 18px; margin-inline: auto; } .go { left: 0; right: 0; bottom: 4cqh; width: auto; font-size: 20px; }
+  .host[data-phase=RESULT] .boat { inset: 2cqh 10cqw 62cqh; } .host[data-end=sunk] .boat { translate: 0 2cqh; } .report { left: 5cqw; right: 5cqw; top: 40cqh; width: auto; justify-content: start; font-size: 19px; }
+}
+
 /* --- スマホ --- */
 .phone, .solo { overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .play { position: relative; height: 100dvh; display: flex; flex-direction: column; gap: 10px; padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom)); overflow: hidden; color: var(--ink); container: play / size;

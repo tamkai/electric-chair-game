@@ -69,6 +69,7 @@ export function startHost({ root, connect, url = null }) {
       $('.gauge u').style.width = `${Math.min(100, game.water)}%`;
     }
     if (w && !w.hit) { banner.className = 'banner on wave'; render(banner, `<strong>大波が来る！</strong><span>どっちに傾ける？ 見張りの ${tag(w.lookout)} に聞け！</span>`); banner._html = null; }
+    if (phase === 'RESULT' || (!w && banner.classList.contains('wave'))) banner.className = 'banner'; // 大波の途中で沈んだときも残さない
     render(view, { LOBBY: lobby, BREAK: pause, PLAY: () => '', RESULT: report }[phase]());
   }
 
