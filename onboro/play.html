@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+    <title>おんぼろ潜水艦</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@700&display=swap" rel="stylesheet">
+    <link href="../css/onboro.css" rel="stylesheet">
+</head>
+<body class="phone">
+    <div class="offline" id="offline" role="status" hidden>接続が切れました。つなぎ直しています…</div>
+    <main class="play" id="play"></main>
+    <script type="module">
+        import { startPlayer } from '../js/player.js';
+        import { RoomConnection, myId, roomIdFromPath } from '../static/framework/kit/room.js';
+        const roomId = roomIdFromPath();
+        startPlayer({
+            root: document.getElementById('play'),
+            connect: (on) => new RoomConnection(roomId, myId(), { ...on, onStatus: (ok) => { document.getElementById('offline').hidden = ok; } }),
+        });
+    </script>
+</body>
+</html>
