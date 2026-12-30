@@ -17,6 +17,7 @@ voices.setAttribute('aria-label', '聞こえてくる声');
 stage.querySelector('.order').before(voices);
 
 let on = true;
+mute(false);
 const speech = window.speechSynthesis;
 /** 読み上げは追いつかないので、指示と大波の向きだけ。3つたまったら古いものから捨てる。 */
 function speak(text, no) {
