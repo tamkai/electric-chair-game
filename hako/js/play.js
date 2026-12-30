@@ -6,8 +6,8 @@
 import { RULES, TRICKS } from './rules.js';
 import { HABITS } from './cpu.js';
 import { mute, sounds } from './sound.js';
-import { content, face, icon, scene, speaker } from './art.js';
-import { LID, moveArm } from './cats.js';
+import { content, icon, portrait, scene, speaker } from './art.js';
+import { CATS, LID, moveArm } from './cats.js';
 import { CAST, FACES, SAY, TITLE } from './theme.js';
 import { esc } from '../static/framework/kit/ui.js';
 import { saveName, savedName } from '../static/framework/kit/room.js';
@@ -21,8 +21,7 @@ const buzz = (p) => { try { navigator.vibrate?.(p); } catch { /* 対応してい
 const some = (a, b) => a + Math.random() * (b - a);
 const HEAT = [[0, '#0a5f63'], [0.3, '#1a4f86'], [0.45, '#5f2f86'], [0.6, '#98234f'], [0.8, '#a3160f']];
 
-const cats = [CAST.me, CAST.foe];
-let net, solo, invite, view = null, s = null, seen = null, busy = false, shown = '', onAct = null, live = null;
+let cats = [CAST.me, CAST.foe], net, solo, invite, view = null, s = null, seen = null, busy = false, shown = '', onAct = null, live = null;
 let who = ['あなた', '相手'], showPool = false, counted = null, tell = null, copied = false, since = 0, hints = [0, 0];
 
 /* ---------- 部品 ---------- */
@@ -67,10 +66,16 @@ for (const type of ['pointerup', 'pointercancel']) app.addEventListener(type, ()
 app.addEventListener('contextmenu', (e) => { if (target(e)) e.preventDefault(); });
 app.addEventListener('submit', (e) => {
   e.preventDefault();
-  const name = new FormData(e.target).get('name').trim();
+  const form = new FormData(e.target), name = form.get('name').trim(), cat = form.get('cat');
   if (name) saveName(name);
-  sounds.tap(); net.send('JOIN', { name: name || `${view.me.i + 1}P` }); net.send('READY');
+  keepCat(cat);
+  sounds.tap(); net.send('JOIN', { name: name || `${view.me.i + 1}P`, cat }); net.send('READY');
 });
+
+const CAT_KEY = 'nekodamashi-cat';
+function keepCat(cat) { try { localStorage.setItem(CAT_KEY, cat); } catch { /* 保存できない設定の端末 */ } }
+/** 前に選んだ猫。初めてなら、2人が別々の猫から始まるようにする */
+function myCat() { let kept; try { kept = localStorage.getItem(CAT_KEY); } catch { /* 同上 */ } return CAST.pick.includes(kept) ? kept : CAST.pick[view.me.i]; }
 
 /** ふたが少しずつ持ち上がる */
 function lift(k) { const lid = $('lid'); if (lid) { lid.style.transition = k ? 'none' : ''; lid.style.transform = k ? `translate(${k > 0.3 && !calm ? some(-1.5, 1.5) * k : 0}px, ${-9 * k}px)` : ''; } }
@@ -286,7 +291,7 @@ const show = {
 /** 追いついた時点の画面。shown が同じなら描き直さない（入力中の文字や長押しを消さない） */
 function settle() {
   const { phase, me, players } = view, foeOnline = players[1 - me?.i]?.online;
-  const key = [phase, view.seq, me?.i, me?.box, me?.trick, players.map((p) => `${p.name},${p.online},${p.ready}`).join('|'), view.picked, copied].join('/');
+  const key = [phase, view.seq, me?.i, me?.box, me?.trick, players.map((p) => `${p.name},${p.cat},${p.online},${p.ready}`).join('|'), view.picked, copied].join('/');
   if (key !== shown) {
     shown = key; tellLoop(false); app.querySelector('.absent')?.remove();
     if (!me) spectator();
@@ -334,7 +339,7 @@ function turn() {
   }
   // 相手が決めている
   if (s.phase === 'REPLY') { heartbeat(p); note(`${who[FOE]}が考えている……`); ponder(); } else { hush(); note(view.looked ? `${who[FOE]}が中身を見た。どう出る？` : `${who[FOE]}の番`); }
-  actions(solo ? '' : `<p class="waiting">顔で、ゆさぶる</p><div class="faces">${Object.entries(FACES).map(([k, f]) => `<button type="button" data-face="${k}" aria-label="${f.name}" aria-pressed="${view.live.face?.[view.me.i] === k}">${face(k)}</button>`).join('')}</div>`);
+  actions(solo ? '' : `<p class="waiting">顔で、ゆさぶる</p><div class="faces">${Object.entries(FACES).map(([k, f]) => `<button type="button" data-face="${k}" aria-label="${f.name}" aria-pressed="${view.live.face?.[view.me.i] === k}">${portrait(cats[ME], f.look)}</button>`).join('')}</div>`);
 }
 
 /** CPUのしぐさ。くり返し見せる */
@@ -371,10 +376,11 @@ function lobby() {
   const foe = view.players[1 - view.me.i];
   if (foe) {
     const title = foe.name === GUEST ? '相手が来ました！' : `${esc(foe.name)}と対戦`;
-    if (iAmReady()) return sheet(`<h2>${title}</h2><p>スマホの画面は、おたがいに見せないように。顔は、よく見せて。</p><p class="waiting">相手を待っています…</p>`);
+    if (iAmReady()) return sheet(`<div class="versus">${[view.players[view.me.i], foe].map((p) => (p.ready ? portrait(p.cat) : '<span>？</span>')).join('')}</div><h2>${title}</h2><p>スマホの画面は、おたがいに見せないように。顔は、よく見せて。</p><p class="waiting">相手を待っています…</p>`);
     if ($('name')) { $('lobbyTitle').innerHTML = title; $('foeReady').textContent = foe.ready ? '相手は準備できています' : ''; return; } // 入力中の名前を消さない
     return sheet(`<h2 id="lobbyTitle">${title}</h2>${how()}
       <form><label for="name">あなたの名前<small>（なくてもOK）</small></label><input id="name" name="name" maxlength="10" autocomplete="nickname" value="${esc(savedName())}" placeholder="例：カイ">
+      <fieldset class="cats"><legend>あなたの猫</legend>${CAST.pick.map((k) => `<label><input type="radio" name="cat" value="${k}" ${k === myCat() ? 'checked' : ''}>${portrait(k)}<span>${CATS[k].name}</span></label>`).join('')}</fieldset>
       <p id="foeReady" class="waiting">${foe.ready ? '相手は準備できています' : ''}</p><button class="btn main" id="ready">準備OK</button></form>`);
   }
   const canSend = navigator.share || navigator.clipboard;
@@ -446,6 +452,7 @@ async function pump() {
       const { me, log = [] } = view;
       if (!me || !log.length) { seen = view.seq; break; }
       who = me ? [solo ? 'あなた' : `${esc(view.players[me.i].name)}`, esc(view.players[1 - me.i]?.name ?? '相手')] : who;
+      if (!solo) cats = [view.players[me.i].cat, view.players[1 - me.i]?.cat ?? CAST.foe];
       const last = log.at(-1);
       if (seen === null || seen < log[0].i - 1 || seen > last.i) {
         if (last.type === 'start') seen = last.i - 1; else { seen = last.i; s = flip(last, me.i).snap; restore(); }

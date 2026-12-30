@@ -12,6 +12,7 @@ const flip = 'translate(390 0) scale(-1 1)';
 const both = (d, rest) => `<path d="${d}" ${rest}/><path d="${d}" transform="${flip}" ${rest}/>`;
 
 /* 毛並みの色。lid は目の上の毛の色、ink は口と線、sock は前足の先 */
+// 猫以外を足すときは、cat() と arm() と myPaw() が同じ id（head, earL, catArm など）の絵を返せば、しぐさはそのまま動く
 export const CATS = {
   kuro: { name: 'クロ', breed: '黒猫', fur: '#241a30', shade: '#0b0612', dim: .55, glow: .13, edge: '#3f3352', ink: '#e9ddf4', iris: ['#fff07a', '#ffc21f'], ear: '#b9566f' },
   chatora: { name: 'トラ', breed: '茶トラ', fur: '#ffa445', shade: '#a33e00', dim: .3, glow: .3, ink: '#7a3205', iris: ['#e6f58a', '#8fc43c'], ear: '#ffb7a0', sock: '#fff1dc',
@@ -22,7 +23,7 @@ export const CATS = {
     tail: '<path d="@" class="t" stroke="#3b2c33" stroke-dasharray="46 300" stroke-dashoffset="-34"/><path d="@" class="t" stroke="#f29a3d" stroke-dasharray="60 300" stroke-dashoffset="-104"/>',
     head: '<path d="M90 60H186C190 92 186 112 176 132C168 156 146 168 124 164C108 162 98 152 92 142Z" fill="#f29a3d"/><path d="M302 60H214C210 88 210 108 216 126C224 152 246 164 270 158C286 154 296 142 302 130Z" fill="#3b2c33"/>',
     body: '<path d="M84 230C122 220 146 250 134 286C126 312 98 312 80 304Z" fill="#3b2c33"/><path d="M308 214C262 214 248 246 262 276C274 300 300 300 312 290Z" fill="#f29a3d"/>' },
-  siamese: { name: 'シャム', breed: 'シャム', fur: '#f7e8d2', shade: '#74503f', dim: .25, glow: 0, ink: '#f2ddc8', iris: ['#b9ecff', '#3f9fe8'], ear: '#8d5f56', earFur: ['#4b332f', '#4b332f'], lid: ['#6b4a41', '#6b4a41'], sock: '#4b332f', tailFur: '#4b332f',
+  siamese: { name: 'シャム', breed: 'シャム', fur: '#f7e8d2', shade: '#74503f', dim: .25, glow: 0, ink: '#f2ddc8', iris: ['#b9ecff', '#3f9fe8'], ear: '#8d5f56', earFur: ['#4b332f', '#4b332f'], lid: ['#553d37', '#553d37'], sock: '#4b332f', tailFur: '#4b332f',
     defs: (u) => `<radialGradient id="${u}m" cx="195" cy="160" r="84" gradientUnits="userSpaceOnUse"><stop offset=".3" stop-color="#4b332f"/><stop offset=".62" stop-color="#5d413a" stop-opacity=".9"/><stop offset="1" stop-color="#8a6455" stop-opacity="0"/></radialGradient>`,
     head: (u) => `<path d="${HEAD}" fill="url(#${u}m)"/>`, body: '<ellipse cx="195" cy="214" rx="74" ry="34" fill="#c49c7c" opacity=".5"/>' },
   hachi: { name: 'ハチ', breed: 'ハチワレ', fur: '#2b2a3a', shade: '#0b0915', dim: .5, glow: .14, edge: '#46445c', ink: '#54404a', iris: ['#d8ffb0', '#5fc46a'], ear: '#c8707f', sock: '#fffaf1',

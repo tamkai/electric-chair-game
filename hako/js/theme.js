@@ -2,8 +2,8 @@
 export const TITLE = 'ねこだまし';
 export const SAY = { fish: 'ごちそうだよ', bomb: 'ドカンだよ' };
 export const CPU_NAME = 'クロ';
-/** 使うネコ（絵は cats.js）。向かいに座るのは、今はクロだけ。ほかの猫がいることは、画面のどこにも出さない */
-export const CAST = { foe: 'kuro', me: 'chatora' };
+/** 出るキャラ（絵は cats.js の CATS）。CPU対戦は foe と me に固定。pick は2人対戦で選べるもので、並び順もこのとおり */
+export const CAST = { foe: 'kuro', me: 'chatora', pick: ['kuro', 'chatora', 'mike', 'siamese', 'hachi', 'fold'] };
 /** 相手が決めているあいだに送れる表情。look は [顔, しぐさ] */
 export const FACES = {
   calm: { name: 'すまし顔', look: ['calm', ''] },

@@ -4,11 +4,11 @@
  * 秘密（箱の中身、裏の手）は log に書かない。本人の分だけ viewFor の me に入れる。
  */
 import { RULES, actor, dealTricks, left, newGame, step } from './rules.js';
-import { FACES, SAY } from './theme.js';
+import { CAST, FACES, SAY } from './theme.js';
 
 const KEEP = 12; // 画面の演出が追いつくまで残しておく数
 
-export const newRoom = () => ({ phase: 'LOBBY', players: {}, order: [], ready: [], wins: [0, 0], seq: 0, log: [], pool: null, picks: [null, null], s: null, looked: false, known: false, say: null, live: {}, first: 0, stats: null });
+export const newRoom = () => ({ phase: 'LOBBY', players: {}, cats: {}, order: [], ready: [], wins: [0, 0], seq: 0, log: [], pool: null, picks: [null, null], s: null, looked: false, known: false, say: null, live: {}, first: 0, stats: null });
 
 const clean = () => ({ looked: false, known: false, say: null, live: {} });
 const idle = () => ({ phase: 'LOBBY', order: [], ready: [], wins: [0, 0], log: [], pool: null, picks: [null, null], s: null, stats: null, ...clean() });
@@ -68,6 +68,7 @@ export function handle(room, who, type, data, here, rnd = Math.random) {
       if (!(who in room.players) && present.length >= 2) return false;
       room.players = Object.fromEntries(Object.entries(room.players).filter(([id]) => present.includes(id) || id === who));
       room.players[who] = data.name.trim().slice(0, 10);
+      if (CAST.pick.includes(data.cat)) room.cats = { ...room.cats, [who]: data.cat };
       return true;
     }
     case 'READY': {
@@ -115,7 +116,7 @@ export function leave(room, who) {
 /** その人に見せるもの。ほかの人の番号は、なりすましに使えるので送らない */
 export function viewFor(room, who, here) {
   const lobby = room.phase === 'LOBBY', ids = lobby ? Object.keys(room.players) : room.order, p = ids.indexOf(who), { s } = room;
-  const out = { phase: room.phase, seq: room.seq, me: null, players: ids.map((id) => ({ name: room.players[id], online: here.includes(id), ready: room.ready.includes(id) })) };
+  const out = { phase: room.phase, seq: room.seq, me: null, players: ids.map((id) => ({ name: room.players[id], cat: room.cats?.[id] ?? CAST.foe, online: here.includes(id), ready: room.ready.includes(id) })) };
   if (p < 0) return out;
   out.me = { i: p, trick: room.picks[p], box: null };
   if (lobby) return out;

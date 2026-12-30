@@ -54,7 +54,7 @@ h1, h2 { font: 700 40px/1.1 var(--display); text-wrap: balance; }
 .lid { transform: scaleY(0); }
 .t-away .gaze { transform: translate(11px, -5px); } .t-away #head { transform: rotate(3deg); }
 .t-ears #earL { transform: rotate(-30deg) translateY(4px); } .t-ears #earR { transform: rotate(30deg) translateY(4px); }
-.t-ears #flapL, .t-ears #flapR { transform: translateY(9px); } .t-ears #head { transform: translateY(5px); }
+.t-ears #flapL, .t-ears #flapR { transform: translateY(15px); } .t-ears #head { transform: translateY(5px); }
 .t-blink .lid { animation: blink .28s 4; }
 .face { opacity: 0; } .m-calm .calm, .m-happy .happy, .m-shock .shock, .m-soot .shock { opacity: 1; }
 .m-happy .lid { transform: scaleY(.48); } .m-shock .pupil, .m-soot .pupil { transform: scale(.45); }
@@ -130,9 +130,9 @@ h1, h2 { font: 700 40px/1.1 var(--display); text-wrap: balance; }
 .strip b { max-width: 5.2em; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
 .waiting { flex: 1 1 100%; text-align: center; font-size: 15px; }
 .faces { flex: 1 1 100%; display: flex; justify-content: center; gap: 8px; }
-.faces button { flex: 0 1 60px; aspect-ratio: 1; padding: 6px; border: 3px solid transparent; border-radius: 16px; background: var(--paper); }
+.faces button { flex: 0 1 60px; aspect-ratio: 1; padding: 0; display: grid; place-items: center; border: 3px solid transparent; border-radius: 16px; background: var(--paper); }
 .faces button[aria-pressed=true] { border-color: var(--me); background: #ffd9a8; }
-.faces svg { display: block; width: 100%; }
+
 .modes { display: flex; gap: 10px; } .sheet .modes .btn { flex: 1 1 0; }
 .sheet .modes .btn { min-height: 70px; }
 .sheet a, .link { border: 0; background: none; text-decoration: underline; color: #fff; text-align: center; padding: 10px; font-size: 15px; }
@@ -145,3 +145,17 @@ h1, h2 { font: 700 40px/1.1 var(--display); text-wrap: balance; }
 .absent { position: fixed; z-index: 8; left: 16px; right: 16px; top: 40%; max-width: 448px; margin: auto; padding: 16px; border-radius: 16px; background: var(--paper); color: var(--ink); text-align: center; }
 .absent .chip { --c: var(--ink); margin-top: 10px; min-height: 44px; color: inherit; font-size: 15px; }
 .btn:disabled:not(.main) { opacity: .45; }
+
+/* 猫を選ぶ */
+.portrait { display: block; width: 100%; height: auto; overflow: hidden; }
+.portrait #tail { display: none; }
+.cats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0; border: 0; }
+.cats legend { padding: 0 0 4px; }
+.cats label { position: relative; display: grid; justify-items: center; padding: 6px 4px 4px; border: 3px solid transparent; border-radius: 14px; background: var(--deep); font-size: 14px; line-height: 1.3; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cats label:has(:checked) { border-color: var(--me); background: #fdf0d52e; }
+.cats label:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; }
+.sheet .cats input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.cats .portrait { width: min(84px, 11vh); }
+.versus { display: flex; justify-content: center; gap: 24px; } .versus .portrait, .versus span { width: 130px; aspect-ratio: 226 / 190; }
+.versus span { display: grid; place-items: center; border-radius: 20px; background: var(--deep); font: 700 48px var(--display); }
+.versus .portrait:last-child { scale: -1 1; }

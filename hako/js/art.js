@@ -46,11 +46,5 @@ export const scene = (foe = 'kuro', me = 'chatora') => `<svg viewBox="0 0 390 40
 
 export const content = (c) => (c === 'fish' ? `<g transform="translate(-44 -62) scale(2.200)">${FISH}</g>` : `<g transform="translate(-38 -62) scale(2)"><circle cx="17" cy="24" r="15.200" fill="#ff6a55"/>${BOMB}</g>`);
 
-/** 表情ボタンの小さな顔 */
-export const face = (name) => {
-  const eye = { shock: 3, smile: 0 }[name] ?? 4, dx = name === 'away' ? 3 : 0, dy = name === 'away' ? -2 : name === 'ears' ? 2 : 0;
-  const ears = name === 'ears' ? '<path d="M9 17 1 14l5 12zM31 17l8-3-5 12z" fill="#1c1420"/>' : '<path d="M7 18V4l11 7zM33 18V4l-11 7z" fill="#1c1420"/>';
-  const eyes = name === 'smile' ? '<path d="M9 21h9M22 21h9" stroke="#ffe14d" stroke-width="4"/>' : `<circle cx="13.500" cy="21" r="5.500" fill="#ffe14d"/><circle cx="26.500" cy="21" r="5.500" fill="#ffe14d"/><circle cx="${13.5 + dx}" cy="${21 + dy}" r="${eye - 1.4}" fill="#1c1420"/><circle cx="${26.5 + dx}" cy="${21 + dy}" r="${eye - 1.4}" fill="#1c1420"/>`;
-  const mouth = { smile: '<path d="M14 28q6 7 12 0z" fill="#ff6a7f"/>', shock: '<circle cx="20" cy="31" r="3" fill="#ff6a7f"/>', ears: '<path d="M15 32q5-5 10 0" fill="none" stroke="#fff" stroke-width="2"/>' }[name] ?? '<path d="M15 29q2.500 3 5 0 2.500 3 5 0" fill="none" stroke="#fff" stroke-width="2"/>';
-  return `<svg viewBox="0 0 40 40" aria-hidden="true">${ears}<circle cx="20" cy="23" r="15" fill="#1c1420"/>${eyes}${mouth}</svg>`;
-};
+/** 顔だけの小さな絵。look は [顔, しぐさ] */
+export const portrait = (kind, [face, tell] = ['calm', '']) => `<svg class="portrait" viewBox="0 0 226 190" aria-hidden="true"><g transform="translate(-82 -28)"><g class="m-${face}${tell ? ` t-${tell}` : ''}">${cat(kind)}</g></g></svg>`;

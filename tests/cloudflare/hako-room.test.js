@@ -9,8 +9,8 @@ after(async () => { await server.shutdown(); await server.clean(); });
 
 async function pair(room) {
   const a = await open(room, 'P-1'), b = await open(room, 'P-2');
-  a.send('JOIN', { name: 'A' }); await a.until((s) => s.me);
-  b.send('JOIN', { name: 'B' }); await b.until((s) => s.me);
+  a.send('JOIN', { name: 'A', cat: 'mike' }); await a.until((s) => s.me);
+  b.send('JOIN', { name: 'B', cat: 'inu' }); await b.until((s) => s.me);
   a.send('READY'); b.send('READY');
   await a.until((s) => s.phase === 'PLAY'); await b.until((s) => s.phase === 'PLAY');
   return [a, b];
@@ -24,6 +24,7 @@ test('画面が開く', async () => {
 test('2人で1本終わるまで遊べて、中身と裏の手は本人にしか届かない', async () => {
   const phones = await pair('FULL'), third = await open('FULL', 'P-3'), host = await open('FULL', 'HOST-1');
   third.send('JOIN', { name: 'C' });
+  for (const p of phones) assert.deepEqual(p.state.players.map((x) => x.cat), ['mike', 'kuro']); // 選んだ猫は2人に届く。知らない名前はクロ
   while (phones[0].state.phase === 'PLAY') {
     const { turn } = snap(phones[0]), me = phones[turn], foe = phones[1 - turn];
     await me.until((s) => !s.looked); me.send('LOOK');
