@@ -7,8 +7,8 @@ const img = (name) => new URL(`../img/${name}.webp`, import.meta.url).href;
 export const crewImage = (no) => img(`crew-${(no - 1) % 8 + 1}`);
 
 // 絵（img/sub.webp、1536x1024）の中の船室の位置
-const CABIN = { left: 213, right: 1347, top: 445, bottom: 785, round: 96, floor: 772 };
-const TALL = 290, WIDE = TALL * 300 / 440; // 乗組員の1コマ
+const CABIN = { left: 213, right: 1347, top: 445, bottom: 785, round: 96, floor: 778 };
+const TALL = 290, WIDE = TALL * 288 / 444; // 乗組員の1コマ
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -25,7 +25,7 @@ const SCENE = `<svg viewBox="-20 10 1580 1010" role="img" aria-label="潜水艦�
 </svg>`;
 
 /** 0 ほほえむ、1 叫ぶ、2 穴を押さえる、3 びしょぬれ */
-const figure = (p) => `<g class="sailor">${[0, 1, 2, 3].map((i) => `<svg class="pose p${i}" x="${-WIDE / 2}" y="${-TALL}" width="${WIDE}" height="${TALL}" viewBox="${300 * i} 0 300 440"><image href="${crewImage(p.no)}" width="1200" height="440"/></svg>`).join('')}</g>`;
+const figure = (p) => `<g class="sailor">${[0, 1, 2, 3].map((i) => `<svg class="pose p${i}" x="${-WIDE / 2}" y="${-TALL}" width="${WIDE}" height="${TALL}" viewBox="${288 * i} 0 288 444"><image href="${crewImage(p.no)}" width="1152" height="444"/></svg>`).join('')}</g>`;
 const RIP = `<image href="${img('hole')}" x="-40" y="-40" width="80" height="80"/>`;
 
 export class SubView {
@@ -48,7 +48,7 @@ export class SubView {
       const x = (i) => left + w * (i + 0.5);
       this.crew.innerHTML = players.map((p, i) => `<g class="post" data-no="${p.no}" data-x="${x(i)}">${figure(p)}
         <g class="gash" transform="translate(0 ${-TALL * this.scale + 8})"><g class="spray" fill="none" stroke="#a8e2e2" stroke-width="12" stroke-linecap="round"><path d="M0 0q-20 70 -84 250M0 0q-6 90 -26 270M0 0q8 90 30 270M0 0q20 70 88 250"/></g><g class="crack">${RIP}</g></g></g>`).join('');
-      this.names.innerHTML = players.map((p, i) => `<text x="${x(i)}" y="992" text-anchor="middle" style="fill:${colorOf(p.no)}">${esc(p.name)}</text>`).join('');
+      this.names.innerHTML = players.map((p, i) => `<text x="${x(i)}" y="992" text-anchor="middle" style="fill:${colorOf(p.no)};font-size:${Math.min(44, (w - 12) / Math.max(1, [...p.name].length))}px">${esc(p.name)}</text>`).join('');
       this.sailors = new Map([...this.crew.children].map((g) => [Number(g.dataset.no), g]));
     }
     for (const p of players) this.sailors.get(p.no)?.setAttribute('class', `post ${p.className ?? ''}`);

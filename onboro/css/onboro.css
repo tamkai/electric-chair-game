@@ -67,8 +67,10 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .card h1 { font-size: 2em; } .card ul { list-style: none; padding: 0; } .card .count { color: var(--red); }
 .report { position: absolute; right: 3cqw; top: 0; bottom: 0; width: 48cqw; display: flex; flex-direction: column; justify-content: center; gap: 2cqh; font-size: clamp(12px, 2.3cqh, 24px); line-height: 1.4; } .report h1 { font-size: 2.7em; text-shadow: 0 .06em 0 var(--ink); }
 .blame { background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; padding: .8em 1.1em; } .blame h2 { font-size: 1.1em; } .blame ul { list-style: none; padding: 0; } .blame li { margin-top: .4em; } .blame span { display: block; opacity: .9; font-size: .9em; }
-.medals { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(11em, 1fr)); gap: .6em; } .medals i { grid-row: 1 / 4; width: 3.4em; aspect-ratio: 300 / 440; background-size: 400% 100%; } .medals li { grid-template-columns: auto 1fr; column-gap: .6em; align-content: center; background: var(--paper); color: var(--ink); border-radius: 12px; padding: .5em .8em; border-top: 8px solid var(--c); display: grid; } .medals strong { font-size: 1.25em; } .medals span { font-size: .85em; }
+.medals { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(11em, 1fr)); gap: .6em; } .medals i { grid-row: 1 / 4; width: 3.4em; aspect-ratio: 288 / 444; background-size: 400% 100%; } .medals li { grid-template-columns: auto 1fr; column-gap: .6em; align-content: center; background: var(--paper); color: var(--ink); border-radius: 12px; padding: .5em .8em; border-top: 8px solid var(--c); display: grid; } .medals strong { font-size: 1.25em; } .medals span { font-size: .85em; }
 .again { display: flex; flex-wrap: wrap; align-items: center; gap: .6em 1em; }
+
+.many { gap: 1.4cqh; } .many .blame li:nth-child(n+3) { display: none; } .many .medals { grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: .82em; } .many .medals i { width: 2.7em; } .many .medals strong { font-size: 1.15em; }
 
 /* iPad を縦に置いたとき */
 @container host (max-aspect-ratio: 1) and (min-height: 700px) {
@@ -88,7 +90,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .notice { background: var(--paper); padding: 8px 14px; border-radius: 10px; }
 .medal { background: var(--paper); border: 4px solid var(--ink); border-top: 16px solid var(--c); border-radius: 14px; padding: 12px 22px; display: grid; } .medal strong { font-size: 28px; }
 
-.me { width: min(44cqw, 22cqh); aspect-ratio: 300 / 440; background-size: 400% 100%; }
+.me { width: min(44cqw, 22cqh); aspect-ratio: 288 / 444; background-size: 400% 100%; }
 
 .order { flex: none; height: max(27cqh, 176px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 8px 12px 22px; background: var(--paper); border: 4px solid var(--ink); border-radius: 14px; overflow: hidden; z-index: 5; }
 .order strong { font-size: clamp(24px, min(8.6cqw, 6cqh), 46px); } .order em { font-style: normal; color: var(--red); display: block; } .order small { font-size: 14px; opacity: .8; }

@@ -93,7 +93,7 @@ export function startHost({ root, connect, url = null }) {
 
   function report() {
     const r = state.game.result, up = r.won && state.level < LEVELS.length - 1;
-    return `<section class="report"><h1>${r.won ? '海面に出た！' : `水深${r.depth}mで沈没…`}</h1>
+    return `<section class="report ${r.titles.length > 4 ? 'many' : ''}"><h1>${r.won ? '海面に出た！' : `水深${r.depth}mで沈没…`}</h1>
       <p>${r.seconds}秒で、伝わった指示 <b>${r.done}</b>、放置 <b>${r.missed}</b></p>
       ${r.blame.length && !r.won ? `<div class="blame"><h2>最後に放置されたのは</h2><ul>${r.blame.map((b) => `<li>「${esc(b.name)}を${b.verb}」<span>担当 ${tag(b.owner)}　叫んだ人 ${tag(b.reader)}</span></li>`).join('')}</ul></div>` : ''}
       <ul class="medals">${r.titles.map((t) => `<li style="--c:${colorOf(t.no)}"><i style="background-image:url(${crewImage(t.no)});background-position-x:${r.won ? 0 : 100}%"></i><small>${esc(who(t.no)?.name ?? '')}</small><strong>${t.title}</strong><span>${t.text}</span></li>`).join('')}</ul>

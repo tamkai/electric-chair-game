@@ -186,10 +186,12 @@
 | ファイル（`onboro/js/`） | 役割 |
 |---|---|
 | `game.js` / `words.js` | ルールと時間の経過 / 装置の名前と指示の言い方 |
-| `sub.js` / `host.js` | 潜水艦の断面図 / 親機の画面 |
+| `sub.js` / `host.js` | 潜水艦と海と乗組員の絵 / 親機の画面 |
 | `player.js` / `controls.js` / `tilt.js` | スマホの画面 / 装置と穴の操作 / 傾き |
 | `solo.js` / `cpu.js` / `local-room.js` | ひとり用の画面 / CPUの乗組員 / 通信なしの部屋 |
 | `sound.js` | 音。`sounds/sounds.json` にある mp3 を使い、読めなければ合成した仮の音 |
+
+絵は `onboro/img/`。元絵から作り直すときは `python3 onboro/tools/prepare_art.py <元絵のフォルダ>`。
 
 ## ねこだまし
 
