@@ -189,7 +189,7 @@
 | `sub.js` / `host.js` | 潜水艦の断面図 / 親機の画面 |
 | `player.js` / `controls.js` / `tilt.js` | スマホの画面 / 装置と穴の操作 / 傾き |
 | `solo.js` / `cpu.js` / `local-room.js` | ひとり用の画面 / CPUの乗組員 / 通信なしの部屋 |
-| `sound.js` | 音。`FILES` に名前を足すと `sounds/<名前>.mp3` を使い、なければ合成した仮の音 |
+| `sound.js` | 音。`sounds/sounds.json` にある mp3 を使い、読めなければ合成した仮の音 |
 
 ## ねこだまし
 

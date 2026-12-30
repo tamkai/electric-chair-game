@@ -2,7 +2,7 @@
 import { qrSvg } from '../static/framework/kit/room.js';
 import { esc, render } from '../static/framework/kit/ui.js';
 import { LEVELS, MAX_PLAYERS, MIN_PLAYERS, ZONES } from './game.js';
-import { bgm, play } from './sound.js';
+import { bgm, load, play } from './sound.js';
 import { SubView, colorOf } from './sub.js';
 
 const YELL = 1500, BANNER = 2600;
@@ -12,6 +12,8 @@ export function startHost({ root, connect, url = null }) {
   const [sea, hud, banner, view] = root.children;
   const sub = new SubView(sea), $ = (s) => hud.querySelector(s);
   let state = null, seen = null, yelling = new Map(), hideBanner = null, breakEnd = 0;
+
+  load(['bgm-lobby', 'bgm-voyage', 'bgm-panic', 'alarm', 'wave', 'leak', 'seal', 'bighole', 'done', 'miss', 'zone', 'win', 'sink']);
 
   const net = connect({
     onState(next) {

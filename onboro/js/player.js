@@ -3,7 +3,7 @@ import { saveName, savedName } from '../static/framework/kit/room.js';
 import { esc, render, renderForm } from '../static/framework/kit/ui.js';
 import { Holes, Panel } from './controls.js';
 import { MAX_NAME, MAX_PLAYERS, ZONES } from './game.js';
-import { play } from './sound.js';
+import { load, play } from './sound.js';
 import { colorOf } from './sub.js';
 import { Tilt } from './tilt.js';
 import { DIR_NAME } from './words.js';
@@ -23,6 +23,8 @@ export function startPlayer({ root, connect }) {
   root.addEventListener('contextmenu', (e) => e.preventDefault());
   desk.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
   addEventListener('gesturestart', (e) => e.preventDefault());
+
+  load(['leak', 'seal', 'horn']);
 
   const net = connect({
     onState(next) {

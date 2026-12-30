@@ -1,21 +1,28 @@
 /**
- * 音。FILES に名前があれば sounds/<名前>.mp3 を、なければ合成した仮の音を鳴らす。最初のタップまでは鳴らない。
+ * 音。sounds/sounds.json にある名前はその mp3 を、読めなければ合成した仮の音を鳴らす。最初のタップまでは鳴らない。
+ * 差し替えるときは、同じ名前の mp3 を置き、BGM ならくり返しの位置（loopStart / loopEnd）も直す。
  * BGM は大きい画面だけが鳴らす（全員のスマホから出ると、叫び声が聞こえないため）。
  */
-const FILES = [];
-
 const Ctx = window.AudioContext || window.webkitAudioContext;
 const ctx = Ctx && new Ctx();
-const buffers = new Map();
+const buffers = new Map(), loading = new Set(), played = new Map();
+const list = fetch(new URL('../sounds/sounds.json', import.meta.url)).then((r) => r.json()).catch(() => ({}));
 const out = ctx?.createGain(), music = ctx?.createGain();
 if (ctx) {
   out.connect(ctx.destination);
   music.gain.value = 0.55;
   music.connect(out);
   for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => ctx.resume());
-  for (const name of FILES) {
-    fetch(new URL(`../sounds/${name}.mp3`, import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
-      .then((data) => ctx.decodeAudioData(data)).then((b) => buffers.set(name, b)).catch((e) => console.warn(`音 ${name} を読めません:`, e));
+}
+
+/** 使う音だけを読む。スマホは少しで足りる。 */
+export async function load(names) {
+  const files = await list;
+  for (const name of names) {
+    if (!ctx || !files[name] || loading.has(name)) continue;
+    loading.add(name);
+    fetch(new URL(`../sounds/${files[name].file}`, import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+      .then((data) => ctx.decodeAudioData(data)).then((buffer) => buffers.set(name, { buffer, ...files[name] })).catch((e) => console.warn(`音 ${name} を読めません:`, e));
   }
 }
 
@@ -76,10 +83,13 @@ const SYNTH = {
 };
 
 export function play(name) {
-  const buffer = buffers.get(name);
-  if (!buffer || ctx.state !== 'running') { SYNTH[name]?.(); return; }
+  const t = performance.now();
+  if (t - (played.get(name) ?? -1e9) < 80) return; // ひとり用では、2つの画面が同時に同じ音を頼む
+  played.set(name, t);
+  const sound = buffers.get(name);
+  if (!sound || ctx.state !== 'running') { SYNTH[name]?.(); return; }
   const src = ctx.createBufferSource();
-  src.buffer = buffer;
+  src.buffer = sound.buffer;
   src.connect(out);
   src.start();
 }
@@ -99,17 +109,21 @@ export function bgm(name) {
   source?.stop();
   source = null;
   if (!ctx || !name) return;
+  load([name]);
+  const since = performance.now();
   next = 0;
   timer = setInterval(() => {
     if (ctx.state !== 'running') return;
     if (buffers.has(name)) {
       clearInterval(timer);
       source = ctx.createBufferSource();
-      Object.assign(source, { buffer: buffers.get(name), loop: true });
+      const { buffer, loopStart = 0, loopEnd = 0 } = buffers.get(name);
+      Object.assign(source, { buffer, loop: true, loopStart, loopEnd });
       source.connect(music);
-      source.start();
+      source.start(0, loopStart);
       return;
     }
+    if (performance.now() - since < 4000 && loading.has(name)) return; // 読み込みを少し待つ
     const step = 30 / TEMPO[name];
     if (next < ctx.currentTime) next = ctx.currentTime + 0.05;
     for (; next < ctx.currentTime + 0.3; next += step, beat++) {

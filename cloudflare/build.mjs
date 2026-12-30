@@ -83,6 +83,6 @@ await cp(new URL('hako/play.html', root), new URL(`_pages/${HAKO}/play.html`, di
 // おんぼろ潜水艦。シンパシーと同じ置き方
 const ONBORO = 'onboro';
 await mkdir(new URL(`_pages/${ONBORO}/`, dist), { recursive: true });
-for (const part of ['js', 'css', 'index.html', 'solo.html']) await cp(new URL(`onboro/${part}`, root), new URL(`${ONBORO}/${part}`, dist), { recursive: true });
+for (const part of ['js', 'css', 'index.html', 'sounds', 'solo.html']) await cp(new URL(`onboro/${part}`, root), new URL(`${ONBORO}/${part}`, dist), { recursive: true });
 await copyKit(fileURLToPath(new URL(ONBORO, dist)));
 for (const page of ['host', 'play']) await cp(new URL(`onboro/${page}.html`, root), new URL(`_pages/${ONBORO}/${page}.html`, dist));
