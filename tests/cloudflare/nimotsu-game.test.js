@@ -7,18 +7,19 @@ beforeEach(() => mock.timers.enable({ apis: ['Date'], now: 1_000_000 }));
 afterEach(() => mock.timers.reset());
 const wait = (s) => mock.timers.tick(s * 1000 + 1);
 
-function table(n) {
+function table(n, course = 'blind') {
   const room = newRoom(), ids = Array.from({ length: n }, (_, i) => `P-${i + 1}`), t = { room, here: [] };
   t.act = (who, type, data = {}) => handle(room, who, type, data, { host: who === 'HOST', here: t.here });
   t.next = (s) => { wait(s); return t.act('P-1', 'TICK'); };
   t.owner = (shape) => Object.keys(room.shelves).find((id) => room.shelves[id].includes(shape));
   t.deliver = (from) => { const { shape } = room.slips[from][0]; return t.act(t.owner(shape), 'TAP', { shape, to: room.players[from].no }); };
   for (const id of ids) { t.act(id, 'JOIN', { name: id }); t.here.push(id); }
+  t.act('HOST', 'COURSE', { course });
   return t;
 }
 
 test('棚は重ならず、伝票の形は必ずほかの人の棚にある。何人でも', () => {
-  for (let n = 2; n <= 8; n++) {
+  for (let n = 2; n <= 9; n++) {
     const t = table(n), { room } = t;
     assert.ok(t.act('HOST', 'START'));
     t.next(TIME.first);
@@ -167,7 +168,7 @@ test('形が合っていても、宛先がちがえばまちがい。予告の�
   const t = table(4), { room } = t;
   t.act('HOST', 'START'); t.next(TIME.first);
   const { shape } = room.slips['P-1'][0], owner = t.owner(shape), other = ['P-2', 'P-3', 'P-4'].find((id) => id !== owner);
-  assert.deepEqual(viewFor(room, owner, { here: t.here }).me.targets, t.here.filter((id) => id !== owner).map((id) => room.players[id].no));
+  assert.deepEqual(viewFor(room, owner, { here: t.here }).me.targets.map((x) => x.no), t.here.filter((id) => id !== owner).map((id) => room.players[id].no));
   assert.ok(t.act(owner, 'TAP', { shape, to: room.players[other].no }));
   assert.deepEqual([room.sent, room.missed], [0, 1]);
   wait(LOCK);
@@ -187,7 +188,7 @@ test('形が合っていても、宛先がちがえばまちがい。予告の�
 });
 
 test('声を聞かずに押したときに当たるのは、2人で6回に1回、4人で12回に1回くらい', () => {
-  for (const [n, expected] of [[2, 1 / 6], [4, 1 / 12], [8, 1 / 21]]) {
+  for (const [n, expected] of [[2, 1 / 6], [4, 1 / 12], [8, 1 / 21], [9, 1 / 24]]) {
     const t = table(n), { room } = t, tries = 6000;
     t.act('HOST', 'START'); t.next(TIME.first);
     room.endsAt = Infinity;
@@ -198,4 +199,44 @@ test('声を聞かずに押したときに当たるのは、2人で6回に1回�
     }
     assert.ok(Math.abs(room.sent / tries - expected) < 0.03, `${n}人: ${room.sent / tries}`);
   }
+});
+
+test('見える回は、全員に仲間の伝票が見える。そのあと、見たことのない形で声だけの5回に移る', () => {
+  for (const n of [2, 4, 9]) {
+    const t = table(n, 'both'), { room } = t;
+    t.act('HOST', 'TELLER', { no: 1 }); // 見える回では、伝え役の設定は使わない
+    t.act('HOST', 'START'); t.next(TIME.first);
+    assert.deepEqual([room.open, room.round], [true, 0]);
+    const view = viewFor(room, 'P-1', { here: t.here });
+    assert.deepEqual(view.me.targets, t.here.slice(1).map((id) => ({ no: room.players[id].no, shape: room.slips[id][0].shape })));
+    for (let i = 0; i < 20; i++) assert.ok(t.deliver(`P-${1 + (i % n)}`));
+    const { pool } = room;
+    t.next(TIME.play);
+    assert.equal(viewFor(room, 'HOST', { here: t.here }).shapes, null);
+    for (let k = 1; k <= ROUNDS; k++) {
+      t.next(TIME.meet); t.next(k === 1 ? TIME.first : TIME.ready);
+      assert.deepEqual([room.phase, room.open, room.round], ['PLAY', false, k]);
+      assert.ok(viewFor(room, 'P-2', { here: t.here }).me.targets.every((x) => x.shape === null));
+      assert.ok(room.pool.every((s) => !pool.includes(s)));
+      for (let i = 0; i < k * 2; i++) t.deliver('P-2');
+      t.next(TIME.play);
+    }
+    const { report } = viewFor(room, 'HOST', { here: t.here });
+    assert.deepEqual([report.open, report.back, report.times], [20, 0.5, 5]);
+    assert.equal(report.links.reduce((sum, l) => sum + l.count, 0), 30); // つながりは、声だけの回で数える
+  }
+});
+
+test('見える回だけでも遊べて、部屋の最高記録が残る。手の空いている人の棚から優先して出る', () => {
+  const t = table(9, 'open'), { room } = t;
+  for (const count of [12, 7]) {
+    t.act('HOST', 'START'); t.next(TIME.first);
+    const owners = new Set(Object.values(room.slips).map(([s]) => t.owner(s.shape)));
+    assert.ok(owners.size >= 8, `${owners.size}人`);
+    for (let i = 0; i < count; i++) t.deliver(`P-${1 + (i % 9)}`);
+    t.next(TIME.play);
+    assert.deepEqual([room.phase, room.best], ['REPORT', 12]);
+  }
+  t.act('HOST', 'RESET');
+  assert.deepEqual([room.course, room.best], ['open', 12]);
 });

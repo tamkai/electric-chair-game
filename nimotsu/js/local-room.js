@@ -6,6 +6,8 @@ export class LocalRoom {
 
   here() { return this.clients.map((c) => c.id).filter((id) => this.room.players[id]); }
 
+  leave(id) { this.clients = this.clients.filter((c) => c.id !== id); delete this.room.players[id]; for (const c of this.clients) c.show(); }
+
   act(id, type, data = {}) {
     if (handle(this.room, id, type, data, { host: id.startsWith('HOST-'), here: this.here() })) { repair(this.room, this.here()); for (const c of this.clients) c.show(); }
     return true;

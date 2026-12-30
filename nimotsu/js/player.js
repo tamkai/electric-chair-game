@@ -66,12 +66,26 @@ export function startPlayer({ root, connect }) {
     if (phase === 'LOBBY') return editing ? form('決定') : say(`${esc(me.name)}、参加完了！`, '全員そろったら、大きい画面で始めます。', '<button type="button" class="btn btn-link" data-act="edit">名前を変える</button>');
     if (phase === 'REPORT') return say('おつかれさま！', '大きい画面で、みんなの伸びを見てみましょう。');
     if (!me.shelf) return say('次の配達から参加できます', '少し待っていてください。');
-    if (phase === 'READY') return say('<b class="big" data-clock></b>', me.teller ? '画面は見せない。声で伝える。' : 'あなたは聞くだけ。伝票はありません。');
+    if (phase === 'READY') return say('<b class="big" data-clock></b>', state.open ? '仲間がほしい形が見える。<br>棚にあったら、その人へはじく。' : me.teller ? '画面は見せない。声で伝える。' : 'あなたは聞くだけ。伝票はありません。');
+    if (phase === 'MEET' && state.open) return say('作戦会議', `次からは、仲間の伝票が見えない。<br>使えるのは声だけ。`, `<p class="role">次は<b>${me.teller ? '伝票あり' : '聞くだけ'}</b></p>`);
     if (phase === 'MEET') return `<div class="mine"><h1>作戦会議</h1><p>あなたの棚。次もこの形が並びます。</p><p class="role">次は<b>${me.teller ? '伝票あり' : '聞くだけ'}</b></p>${shelf(me, false)}</div>`;
     return say('次の配達から参加できます', '少し待っていてください。');
   }
 
+  /** 名前を、自分から時計回りの席順に置く。両どなりが手前の左右、向かいの人が奥になる。 */
+  function targets(me) {
+    const from = me.targets.findIndex((t) => t.no > me.no), around = from < 0 ? me.targets : [...me.targets.slice(from), ...me.targets.slice(0, from)];
+    const n = around.length, side = n > 4 ? Math.floor((n + 1) / 4) : 0;
+    const rows = side ? [around.slice(side, n - side), [...around.slice(0, side), ...around.slice(n - side)]] : [around];
+    return `<div class="targets ${picked !== null ? 'on' : ''}">${rows.map((row) => `<ul>${row.map((t) => `<li><button type="button" data-to="${t.no}" ${me.lock ? 'disabled' : ''}>${t.shape === null ? '' : shape(t.shape)}<span>${nameOf(t.no)}</span></button></li>`).join('')}</ul>`).join('')}</div>`;
+  }
+
   function play(me) {
+    if (state.open) {
+      const text = me.lock ? `ちがう荷物！ ${LOCK}秒待って` : flash?.text ?? (picked !== null && me.targets.length > 1 ? 'だれの荷物？' : 'あなたの棚　同じ形の人へはじく');
+      return `<section class="open"><header><b>仲間がほしい形</b><span data-clock></span></header>${targets(me)}</section>
+        <section class="mine ${me.lock ? 'locked' : ''}"><h2>${text}</h2>${shelf(me, true)}</section>`;
+    }
     const got = flash?.kind === 'got', late = me.age + (performance.now() - at) / 1000 >= SKIP_AFTER;
     const [now, ...later] = me.slips;
     const top = now === undefined ? `<p class="none">${me.teller ? '伝票を待っています…' : '仲間の声を聞いて、<br>棚から送る'}</p>`
@@ -80,7 +94,7 @@ export function startPlayer({ root, connect }) {
     const hint = me.lock ? `ちがう荷物！ ${LOCK}秒待って` : flash && !got ? flash.text : !many ? 'あなたの棚　頼まれたら押す' : picked !== null ? 'だれの荷物？' : 'あなたの棚　頼んだ人へはじく';
     return `<section class="slip ${got ? 'got' : ''} ${me.teller || now !== undefined ? '' : 'quiet'}"><header><b>${now === undefined ? 'あなたは聞くだけ' : 'この形を声で伝える'}</b><span data-clock></span></header>
         ${top}${got ? `<p class="stamp">${flash.text}</p>` : ''}</section>
-      <section class="mine ${me.lock ? 'locked' : ''}">${many ? `<ul class="targets ${picked !== null ? 'on' : ''}">${me.targets.map((no) => `<li><button type="button" data-to="${no}" ${me.lock ? 'disabled' : ''}>${nameOf(no)}</button></li>`).join('')}</ul>` : ''}<h2>${hint}</h2>${shelf(me, true)}</section>`;
+      <section class="mine ${me.lock ? 'locked' : ''}">${many ? targets(me) : ''}<h2>${hint}</h2>${shelf(me, true)}</section>`;
   }
 
   const shelf = (me, live) => `<ul class="shelf n${me.shelf.length}">${me.shelf.map((s, i) => `<li><button type="button" data-shape="${s}" aria-label="棚の${i + 1}番目の形" class="${flash?.kind === 'gave' && flash.shape === s ? 'gave' : ''} ${live && picked === s ? 'picked' : ''}" ${live && !me.lock ? '' : 'disabled'}>${shape(s)}</button></li>`).join('')}</ul>`;
@@ -88,7 +102,7 @@ export function startPlayer({ root, connect }) {
   /** 形を選ぶ。宛先が1人しかいなければ、そのまま送る。 */
   function pick(s) {
     const { targets } = state.me;
-    if (targets.length === 1) send(s, targets[0]);
+    if (targets.length === 1) send(s, targets[0].no);
     else picked = s;
   }
   function send(s, to) { net.send('TAP', { shape: s, to }); picked = null; }
