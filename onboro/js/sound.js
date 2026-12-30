@@ -166,3 +166,18 @@ export function bgm(name, wait = 0) {
 }
 
 export function mute(on) { if (out) out.gain.value = on ? 0 : 1; }
+
+/* --- 音のあり・なし（この端末だけ。次に開いたときも同じ） --- */
+
+const KEY = 'onboro-muted';
+let off = false;
+try { off = localStorage.getItem(KEY) === '1'; } catch { /* 保存できない端末では、毎回「あり」から */ }
+mute(off);
+export const muted = () => off;
+export function toggleSound() {
+  off = !off;
+  mute(off);
+  try { localStorage.setItem(KEY, off ? '1' : '0'); } catch { /* 保存できなくても切り替わる */ }
+}
+const WAVES = '<path d="M31 17q7 7 0 14M37 11q13 13 0 26" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>', CROSS = '<path d="M31 18l11 12M42 18l-11 12" stroke="#cf4a35" stroke-width="5" stroke-linecap="round"/>';
+export const soundButton = () => `<button type="button" class="sound-switch" data-sound aria-pressed="${!off}"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 18h8l12-10v32L13 30H5z" fill="currentColor"/>${off ? CROSS : WAVES}</svg><span>音${off ? 'なし' : 'あり'}</span></button>`;
