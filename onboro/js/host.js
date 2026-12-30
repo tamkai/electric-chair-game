@@ -2,7 +2,7 @@
 import { qrSvg } from '../static/framework/kit/room.js';
 import { esc, render } from '../static/framework/kit/ui.js';
 import { LEVELS, MAX_PLAYERS, MIN_PLAYERS, ZONES } from './game.js';
-import { audible, bgm, load, loadBgm, play, underwater } from './sound.js';
+import { audible, bgm, load, play } from './sound.js';
 import { SubView, colorOf, crewImage } from './sub.js';
 
 const YELL = 1500, BANNER = 2600;
@@ -13,8 +13,8 @@ export function startHost({ root, connect, url = null }) {
   const sub = new SubView(sea), $ = (s) => hud.querySelector(s);
   let state = null, seen = null, yelling = new Map(), hideBanner = null, breakEnd = 0, panic = false;
 
-  loadBgm(['bgm-lobby', 'bgm-deep', 'bgm-voyage', 'bgm-final', 'bgm-wave', 'bgm-panic', 'bgm-won', 'bgm-sunk']);
-  load(['alarm', 'wave', 'leak', 'seal', 'bighole', 'done', 'miss', 'zone', 'win', 'sink']);
+  load(['bgm-lobby', 'bgm-deep', 'bgm-voyage', 'bgm-final', 'bgm-wave', 'bgm-panic', 'bgm-won', 'bgm-sunk',
+    'alarm', 'wave', 'leak', 'seal', 'bighole', 'done', 'miss', 'zone', 'win', 'sink']);
 
   const net = connect({
     onState(next) {
@@ -78,10 +78,9 @@ export function startHost({ root, connect, url = null }) {
 
   /** 状況に合う曲。大波、あふれそう、区間の順に決める。60%を行き来しても、すぐには戻さない。 */
   function score(phase, game) {
-    if (phase === 'LOBBY') { panic = false; underwater(false); bgm('bgm-lobby'); return; }
-    if (phase === 'RESULT') { const { won } = game.result; panic = false; underwater(!won); bgm(won ? 'bgm-won' : 'bgm-sunk', 5.5); return; }
+    if (phase === 'LOBBY') { panic = false; bgm('bgm-lobby'); return; }
+    if (phase === 'RESULT') { panic = false; bgm(game.result.won ? 'bgm-won' : 'bgm-sunk', 5.5); return; }
     panic = game.water >= (panic ? 50 : 60);
-    underwater(false);
     bgm(game.wave && !game.wave.hit ? 'bgm-wave' : panic ? 'bgm-panic' : ['bgm-deep', 'bgm-voyage', 'bgm-final'][game.zone]);
   }
 
