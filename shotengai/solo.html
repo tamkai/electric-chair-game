@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>うちの商店街</title>
+    <meta name="claude:search" content="CPUの店主3人と遊ぶ、しゃべるすごろく「うちの商店街」の試作。サイコロ2つから行き先を選び、店を出して育て、呼び込みや競り、交渉で出し抜く。ほかの店の株はこっそり買い、最後に公開して順位が決まる。上がみんなで囲む3Dの盤面、下が自分だけの手元画面。モノポリー風の経営ボードゲーム。">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
+    <link href="css/shotengai.css" rel="stylesheet">
+</head>
+<body class="is-title">
+    <section class="table" aria-label="みんなの盤面">
+        <div class="stage" id="stage"></div>
+        <div class="top"><b id="day"></b><span class="tools"><button id="view" type="button">テーブル向き</button><button id="fast" type="button">はやい</button><button id="sound" type="button">音あり</button></span></div>
+        <h1 class="logo">うちの<br>商店街</h1>
+        <div id="big" aria-live="polite"></div>
+        <div id="cover" hidden></div>
+        <ol id="seats"></ol>
+    </section>
+    <main class="hand">
+        <header id="purse"></header>
+        <div id="pad"><h2>町を準備しています…</h2></div>
+    </main>
+    <script type="module" src="js/play.js"></script>
+</body>
+</html>

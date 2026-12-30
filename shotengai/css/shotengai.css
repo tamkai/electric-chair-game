@@ -1,0 +1,66 @@
+/* 特売の札の黄色と赤。上はみんなの盤面、下は自分だけの手元 */
+:root { color-scheme: light; --y: #ffd400; --r: #e5202e; --k: #1d1917; --w: #fff; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body { margin: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; background: var(--y); color: var(--k); font: 700 16px/1.45 "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", sans-serif; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 3px solid #1565d8; outline-offset: 2px; }
+[hidden] { display: none !important; }
+h1, h2, p, ol, ul { margin: 0; padding: 0; } ol, ul { list-style: none; }
+
+.table { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; background: #8ccf9b; min-height: 270px; }
+.stage { position: relative; overflow: hidden; }
+.stage canvas { position: absolute; inset: 0; display: block; }
+.top { position: absolute; inset: 6px 8px auto; display: flex; justify-content: space-between; align-items: start; pointer-events: none; z-index: 3; }
+#day { background: var(--r); color: #fff; font: 400 15px/1 "Dela Gothic One", sans-serif; padding: 8px 11px; border-radius: 6px; } #day:empty { visibility: hidden; }
+.tools { display: flex; gap: 5px; } .tools button { pointer-events: auto; background: #fffffff0; border-radius: 20px; font-size: 13px; padding: 0 11px; min-height: 34px; }
+.logo { position: absolute; left: 0; right: 0; top: 13%; text-align: center; font: 400 clamp(46px, 14vw, 78px)/1.02 "Dela Gothic One", sans-serif; color: var(--r); -webkit-text-stroke: 10px #fff; paint-order: stroke fill; display: none; pointer-events: none; filter: drop-shadow(0 5px 0 #1d191744); }
+.is-title .logo { display: block; } .is-title #seats, .is-title #purse, .is-title #view, .is-title #fast { display: none; }
+
+#big { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 2; pointer-events: none; text-align: center; width: min(78%, 420px); }
+#big > div { display: inline-block; background: var(--y); border: 4px solid var(--r); border-radius: 12px; padding: 9px 16px 10px; font: 400 clamp(17px, 5vw, 27px)/1.3 "Dela Gothic One", sans-serif; color: var(--k); animation: pop .28s cubic-bezier(.2, 1.6, .4, 1); box-shadow: 0 6px 0 #1d191733; }
+#big small { display: block; font: 800 14px/1.4 "M PLUS Rounded 1c", sans-serif; } #big em { font-style: normal; color: var(--r); }
+@keyframes pop { from { transform: scale(.5) rotate(-5deg); opacity: 0; } }
+
+#seats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 5px 6px; background: var(--k); z-index: 4; }
+#seats li { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 4px; align-items: center; color: #fff; border-radius: 9px; padding: 4px; font-size: 13px; line-height: 1.25; border: 2px solid transparent; }
+#seats li.on { background: var(--c); border-color: var(--y); } #seats svg { width: 30px; height: 30px; display: block; } #seats i { display: none; font-style: normal; margin-right: 4px; }
+#seats b { display: block; font-size: 13px; white-space: nowrap; } #seats span { display: block; white-space: nowrap; font-weight: 800; }
+.say { position: absolute; bottom: calc(100% + 7px); left: 4px; width: max-content; max-width: 210px; background: #fff; color: var(--k); border: 3px solid var(--c); border-radius: 13px; padding: 5px 11px; font-size: 14px; font-weight: 800; animation: pop .22s; }
+.say::after { content: ""; position: absolute; left: 14px; top: 100%; border: 7px solid transparent; border-top-color: var(--c); }
+li:nth-child(n+3) .say { left: auto; right: 4px; } li:nth-child(n+3) .say::after { left: auto; right: 24px; }
+
+#cover { position: absolute; inset: 0; z-index: 6; background: var(--y); padding: 10px 14px; display: flex; flex-direction: column; justify-content: center; gap: 7px; overflow: auto; }
+#cover h2 { font: 400 clamp(19px, 5.6vw, 30px)/1.2 "Dela Gothic One", sans-serif; text-align: center; }
+#cover li { position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 2px 9px; align-items: center; background: #fff; border-radius: 12px; padding: 5px 11px 5px 6px; transition: transform .6s cubic-bezier(.3, 1.2, .4, 1); }
+#cover li.top1 { box-shadow: 0 0 0 4px var(--r); } #cover svg { width: 44px; height: 44px; display: block; }
+#cover .bar { display: flex; height: 13px; border-radius: 7px; overflow: hidden; background: #0001; margin-top: 3px; } #cover .bar i { display: block; height: 100%; transition: width .7s; }
+#cover strong { font: 400 18px/1 "Dela Gothic One", sans-serif; font-variant-numeric: tabular-nums; } #cover p { font-size: 13px; line-height: 1.35; }
+
+.hand { background: var(--w); border-top: 5px solid var(--r); display: flex; flex-direction: column; height: 46svh; min-height: 300px; padding-bottom: env(safe-area-inset-bottom, 0); }
+#purse { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 12px; align-items: center; background: #fff3b0; padding: 6px 14px; } #purse:empty { display: none; }
+#purse small { grid-column: 1 / -1; font-size: 13px; line-height: 1.3; } #purse > b { font: 400 25px/1.1 "Dela Gothic One", sans-serif; white-space: nowrap; } #purse > b.debt { color: var(--r); font-size: 19px; }
+#purse ul { display: flex; gap: 5px; justify-content: flex-end; flex-wrap: wrap; } #purse li { display: flex; align-items: center; gap: 3px; background: #fff; border-radius: 18px; padding: 2px 9px 2px 2px; font-size: 14px; font-weight: 900; } #purse li.none { opacity: .45; } #purse svg { width: 26px; height: 26px; display: block; }
+#pad { padding: 11px 14px 14px; overflow: auto; display: grid; gap: 9px; align-content: center; flex: 1; }
+#pad h2 { font: 400 19px/1.35 "Dela Gothic One", sans-serif; } #pad p { font-size: 15px; } #pad em { font-style: normal; color: var(--r); } #pad .peek { background: var(--k); color: #fff; border-radius: 12px; padding: 10px 13px; }
+.btns { display: grid; gap: 8px; } .btns.two { grid-template-columns: 1fr 1fr; } .btns.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.go, .no, .opt { min-height: 52px; border-radius: 13px; padding: 7px 13px; font-weight: 900; font-size: 17px; line-height: 1.3; box-shadow: 0 4px 0 #0003; } :is(.go, .no, .opt):active { transform: translateY(3px); box-shadow: 0 1px 0 #0003; }
+.go { background: var(--r); color: #fff; } .no { background: #ece7de; } .opt { background: var(--y); text-align: left; } :is(.go, .no, .opt):disabled { opacity: .38; cursor: default; }
+.opt { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 0 10px; align-items: center; } .opt > b { font: 400 29px/1 "Dela Gothic One", sans-serif; text-align: center; } .opt svg { width: 44px; height: 44px; display: block; } .opt small { display: block; font-size: 14px; font-weight: 700; }
+.many { grid-template-columns: 1fr 1fr; } .many .opt { padding: 6px 8px; grid-template-columns: 26px minmax(0, 1fr); font-size: 15px; } .many .opt > b { font-size: 21px; } .many .opt small { font-size: 13px; line-height: 1.25; }
+.three .opt { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 8px 4px; font-size: 15px; }
+.deal { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .deal h3 { margin: 0 0 4px; font-size: 14px; } .deal > div { display: grid; gap: 5px; align-content: start; }
+.chip { min-height: 42px; border-radius: 10px; background: #ece7de; font-size: 14px; font-weight: 800; padding: 3px 9px; text-align: left; line-height: 1.25; } .chip small { display: block; font-size: 13px; font-weight: 700; } .chip[aria-pressed=true] { background: var(--k); color: var(--y); } .chip:disabled { opacity: .4; }
+.cash { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; text-align: center; background: #ece7de; border-radius: 10px; font-weight: 900; font-size: 15px; } .cash button { min-height: 44px; background: none; font-size: 24px; font-weight: 900; }
+.mood { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 10px; align-items: center; background: var(--s); border-radius: 13px; padding: 5px 12px 5px 6px; } .mood svg { width: 58px; height: 58px; display: block; } .mood b { display: block; } .stick { position: sticky; z-index: 2; } .mood.stick { top: -11px; } .btns.stick { bottom: -14px; background: #fff; padding: 8px 0 14px; margin-bottom: -14px; }
+.bidnow { font: 400 42px/1 "Dela Gothic One", sans-serif; text-align: center; font-variant-numeric: tabular-nums; } .time { height: 9px; border-radius: 5px; background: #ece7de; overflow: hidden; } .time i { display: block; height: 100%; background: var(--r); }
+details { font-size: 15px; } summary { cursor: pointer; font-weight: 900; padding: 8px 0; } details li { padding: 3px 0 3px 14px; text-indent: -14px; } details li::before { content: "・"; }
+
+@media (min-width: 760px) {
+  body { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(330px, 390px); gap: 22px; padding: 22px; }
+  .table { border: 13px solid var(--k); border-radius: 30px; } .hand { border: 11px solid var(--k); border-radius: 38px; height: min(100%, 780px); align-self: center; overflow: hidden; }
+  #seats { padding: 8px; } #seats li { font-size: 15px; grid-template-columns: 50px minmax(0, 1fr); } #seats b { font-size: 16px; } #seats svg { width: 50px; height: 50px; } #seats i { display: inline; } .say { font-size: 17px; max-width: 280px; }
+  #cover { padding: 26px 8%; gap: 12px; } #cover p { font-size: 15px; } #cover strong { font-size: 25px; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@media (max-height: 720px) and (max-width: 759px) { #cover { gap: 4px; justify-content: flex-start; } #cover .bar { display: none; } #cover li { padding-block: 2px; } #cover svg { width: 36px; height: 36px; } #cover p { font-size: 13px; line-height: 1.2; } }
