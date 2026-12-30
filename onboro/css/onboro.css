@@ -49,7 +49,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 
 /* 練習航海 */
 .host[data-practice] .boat { inset: 37cqh 6cqw 1cqh; }
-.lesson { position: absolute; inset: 2.5cqh 3cqw auto; padding: 1.4cqh 2cqw 1.6cqh; background: var(--paper); color: var(--ink); border: 5px solid var(--ink); border-radius: 22px 16px 24px 15px; text-align: center; font-size: clamp(13px, min(3cqh, 2.6cqw), 30px); line-height: 1.4; } .lesson h1 { font-size: min(1.95em, 5.6cqw); } .lesson .left { min-height: 1.7em; }
+.lesson { position: absolute; inset: 2.4cqh 1.5cqw auto calc(1.5cqw + 76px); padding: 1.4cqh 2cqw 1.6cqh; background: var(--paper); color: var(--ink); border: 5px solid var(--ink); border-radius: 22px 16px 24px 15px; text-align: center; font-size: clamp(13px, min(3cqh, 2.6cqw), 30px); line-height: 1.4; } .lesson h1 { font-size: min(1.95em, 5.6cqw); } .lesson .left { min-height: 1.7em; }
 .lesson ol { list-style: none; padding: 0; display: flex; justify-content: center; gap: .5em; margin-bottom: .4em; } .lesson li { font-size: .8em; padding: .1em 1em; border: 2.5px solid var(--ink); border-radius: 1em; opacity: .45; } .lesson .past { background: #8fbf45; opacity: 1; } .lesson .now { background: #ffc53d; opacity: 1; }
 .host[data-end=sunk] .beam { display: none; }
 .beam { opacity: var(--dark); }
@@ -61,7 +61,11 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 @keyframes spray { to { stroke-dashoffset: -60; } }
 .hold .spray { opacity: .3; } .away { opacity: .3; }
 
-.hud { position: absolute; inset: 2.4cqh 3cqw auto; display: flex; justify-content: space-between; align-items: start; gap: 4cqw; font-size: clamp(11px, 2.6cqh, 26px); }
+.sound-switch { display: flex; align-items: center; gap: .3em; padding: .35em .7em; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; font-size: 15px; line-height: 1.2; } .sound-switch svg { width: 1.7em; } .sound-switch[aria-pressed=false] { background: #d8cfb8; }
+.corner { position: absolute; left: 1.5cqw; top: 2.4cqh; z-index: 7; } .corner .sound-switch { flex-direction: column; gap: 0; font-size: clamp(11px, 1.9cqh, 17px); min-width: 58px; min-height: 58px; justify-content: center; padding: .3em .5em; } .solo .corner { display: none; }
+.row { display: flex; align-items: center; justify-content: center; gap: 12px; }
+
+.hud { position: absolute; inset: 2.4cqh 3cqw auto calc(1.5cqw + 76px); display: flex; justify-content: space-between; align-items: start; gap: 4cqw; font-size: clamp(11px, 2.6cqh, 26px); }
 .hud > div { background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-radius: 14px 18px 13px 20px; padding: .35em .8em .6em; } .hud i { display: block; height: .8em; border: 2.5px solid var(--ink); border-radius: 1em; background: #e6d7b4; overflow: hidden; }
 .hud u { display: block; height: 100%; transition: width .9s linear; }
 .depth { flex: 1.5; } .depth b { font: 400 2em/1 var(--sign); margin-right: .4em; } .depth i { margin-top: .4em; } .depth u { background: #e6a52c; }
@@ -96,7 +100,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 @container host (max-aspect-ratio: 1) and (min-height: 700px) {
   .host[data-phase=LOBBY] .boat { inset: 2cqh 3cqw 62cqh; } .join { right: 0; left: 0; margin: auto; top: 38cqh; width: 29cqw; } .join p { margin-inline: -10cqw; } .join b { font-size: 24px; } .join span { font-size: 12px; }
   .title { left: 5cqw; right: 5cqw; bottom: 17cqh; width: auto; text-align: center; } .title h1 { font-size: 10cqw; } .title p { font-size: 18px; margin-inline: auto; } .go { left: 0; right: 0; bottom: 4cqh; width: auto; font-size: 20px; }
-  .host[data-phase=RESULT] .boat { inset: 2cqh 10cqw 62cqh; } .host[data-end=won]:not([data-show=rise]) .boat { inset: 44cqh 3cqw 8cqh; } .host[data-end=won]:not([data-show]), .host[data-end=won][data-show=''] { .boat { inset: 62cqh 14cqw 5cqh; } .report { top: 4cqh; } } .host[data-end=sunk] .boat { translate: 0 2cqh; } .report { left: 5cqw; right: 5cqw; top: 40cqh; width: auto; justify-content: start; font-size: 19px; }
+  .host[data-phase=RESULT] .boat { inset: 2cqh 10cqw 62cqh; } .host[data-end=won]:not([data-show=rise]) .boat { inset: 44cqh 3cqw 8cqh; } .host[data-end=won]:not([data-show]), .host[data-end=won][data-show=''] { .boat { inset: 62cqh 14cqw 5cqh; } .report { top: calc(3cqh + 70px); } } .host[data-end=sunk] .boat { translate: 0 2cqh; } .report { left: 5cqw; right: 5cqw; top: 40cqh; width: auto; justify-content: start; font-size: 19px; }
 }
 
 /* --- スマホ --- */

@@ -2,7 +2,7 @@
 import { qrSvg } from '../static/framework/kit/room.js';
 import { esc, render } from '../static/framework/kit/ui.js';
 import { LESSONS, LEVELS, MAX_PLAYERS, MIN_PLAYERS, ZONES } from './game.js';
-import { audible, bgm, load, play } from './sound.js';
+import { audible, bgm, load, muted, play, soundButton, toggleSound } from './sound.js';
 import { COLORS, SubView, colorOf, crewImage } from './sub.js';
 
 const YELL = 1500, BANNER = 2600;
@@ -11,8 +11,9 @@ const RISE = 1500, PARTY = 9500; // 海面に出るまでのためと、成績�
 const CONFETTI = Array.from({ length: 70 }, (_, i) => `<i style="--x:${(i * 61) % 100}%;--w:${((i * 37) % 40) / 10}s;--d:${3 + (i * 13) % 5 / 2}s;--r:${(i * 97) % 360}deg;background:${COLORS[i % 8]}"></i>`).join('');
 
 export function startHost({ root, connect, url = null }) {
-  root.innerHTML = '<div class="sea"></div><div class="hud" hidden><div class="depth"><b></b><span></span><i><u></u></i></div><div class="gauge"><span>浸水</span><b></b><i><u></u></i></div></div><div class="banner" role="status"></div><div class="view"></div><div class="hush" hidden>画面をタップすると、音楽が流れます</div>';
-  const [sea, hud, banner, view, hush] = root.children;
+  root.innerHTML = '<div class="sea"></div><div class="hud" hidden><div class="depth"><b></b><span></span><i><u></u></i></div><div class="gauge"><span>浸水</span><b></b><i><u></u></i></div></div><div class="banner" role="status"></div><div class="view"></div><div class="hush" hidden>画面をタップすると、音楽が流れます</div><div class="corner"></div>';
+  const [sea, hud, banner, view, hush, corner] = root.children;
+  corner.innerHTML = soundButton();
   const sub = new SubView(sea), $ = (s) => hud.querySelector(s);
   let state = null, seen = null, yelling = new Map(), hideBanner = null, breakEnd = 0, panic = false, show = '', shows = [], proud = new Map();
 
@@ -142,7 +143,7 @@ export function startHost({ root, connect, url = null }) {
   }
 
   setInterval(() => {
-    hush.hidden = audible();
+    hush.hidden = audible() || muted();
     const el = view.querySelector('.count');
     if (el) el.textContent = `あと${Math.max(0, Math.ceil((breakEnd - performance.now()) / 1000))}秒で装置が動く`;
   }, 200);
@@ -150,6 +151,7 @@ export function startHost({ root, connect, url = null }) {
   root.addEventListener('click', ({ target }) => {
     const b = target.closest('button');
     if (!b) return;
+    if ('sound' in b.dataset) { toggleSound(); corner.innerHTML = soundButton(); return; }
     if (b.dataset.level) return net.send('LEVEL', { level: Number(b.dataset.level) });
     if (b.dataset.act === 'PRACTICE') return net.send('START', { practice: true });
     if (b.dataset.act === 'SKIP') { endShow(); return draw(); }
