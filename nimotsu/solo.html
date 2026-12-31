@@ -57,7 +57,7 @@
             render(document.getElementById('voices'), mates.filter((id) => slips[id]?.[0]).map((id) => `<li>${players[id].name}${shape(slips[id][0].shape)}</li>`).join(''));
             if (now !== 'PLAY') return;
             const busy = new Set(); // 仲間は、1人ずつ自分の速さでさばく
-            for (const [id, [slip]] of Object.entries(slips)) {
+            for (const [id, slip] of Object.entries(slips).flatMap(([id, list]) => (open ? list : list.slice(0, 1)).map((s) => [id, s]))) {
                 const owner = slip && Object.keys(shelves).find((o) => shelves[o].includes(slip.shape));
                 if (!slip || owner === ME || busy.has(owner) || t - slip.at < (open ? 3 : 6) || t - (acted[owner] ?? 0) < 3) continue;
                 busy.add(owner);

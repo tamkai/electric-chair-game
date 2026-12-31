@@ -67,23 +67,26 @@ export function startPlayer({ root, connect }) {
     if (phase === 'REPORT') return say('おつかれさま！', '大きい画面で、みんなの伸びを見てみましょう。');
     if (!me.shelf) return say('次の配達から参加できます', '少し待っていてください。');
     if (phase === 'READY') return say('<b class="big" data-clock></b>', state.open ? '仲間がほしい形が見える。<br>棚にあったら、その人へはじく。' : me.teller ? '画面は見せない。声で伝える。' : 'あなたは聞くだけ。伝票はありません。');
-    if (phase === 'MEET' && state.open) return say('作戦会議', `次からは、仲間の伝票が見えない。<br>使えるのは声だけ。`, `<p class="role">次は<b>${me.teller ? '伝票あり' : '聞くだけ'}</b></p>`);
+    if (phase === 'MEET' && state.open && state.openLeft) return `<div class="mine"><h1>${mine(me)}個 送った</h1><p>あなたの棚。次もこの形が並びます。</p>${shelf(me, false)}</div>`;
+    if (phase === 'MEET' && state.open) return say(`${mine(me)}個 送った`, `次からは、仲間の伝票が見えない。<br>使えるのは声だけ。`, `<p class="role">次は<b>${me.teller ? '伝票あり' : '聞くだけ'}</b></p>`);
     if (phase === 'MEET') return `<div class="mine"><h1>作戦会議</h1><p>あなたの棚。次もこの形が並びます。</p><p class="role">次は<b>${me.teller ? '伝票あり' : '聞くだけ'}</b></p>${shelf(me, false)}</div>`;
     return say('次の配達から参加できます', '少し待っていてください。');
   }
+
+  const mine = (me) => state.race?.find((c) => c.no === me.no)?.gave ?? 0;
 
   /** 名前を、自分から時計回りの席順に置く。両どなりが手前の左右、向かいの人が奥になる。 */
   function targets(me) {
     const from = me.targets.findIndex((t) => t.no > me.no), around = from < 0 ? me.targets : [...me.targets.slice(from), ...me.targets.slice(0, from)];
     const n = around.length, side = n > 4 ? Math.floor((n + 1) / 4) : 0;
     const rows = side ? [around.slice(side, n - side), [...around.slice(0, side), ...around.slice(n - side)]] : [around];
-    return `<div class="targets ${picked !== null ? 'on' : ''}">${rows.map((row) => `<ul>${row.map((t) => `<li><button type="button" data-to="${t.no}" ${me.lock ? 'disabled' : ''}>${t.shape === null ? '' : shape(t.shape)}<span>${nameOf(t.no)}</span></button></li>`).join('')}</ul>`).join('')}</div>`;
+    return `<div class="targets ${picked !== null ? 'on' : ''}">${rows.map((row) => `<ul>${row.map((t) => `<li><button type="button" data-to="${t.no}" ${me.lock ? 'disabled' : ''}>${t.shapes.map((s) => shape(s)).join('')}<span>${nameOf(t.no)}</span></button></li>`).join('')}</ul>`).join('')}</div>`;
   }
 
   function play(me) {
     if (state.open) {
       const text = me.lock ? `ちがう荷物！ ${LOCK}秒待って` : flash?.text ?? (picked !== null && me.targets.length > 1 ? 'だれの荷物？' : 'あなたの棚　同じ形の人へはじく');
-      return `<section class="open"><header><b>仲間がほしい形</b><span data-clock></span></header>${targets(me)}</section>
+      return `<section class="open"><header><b>仲間がほしい形</b><small>${mine(me)}個 送った</small><span data-clock></span></header>${targets(me)}</section>
         <section class="mine ${me.lock ? 'locked' : ''}"><h2>${text}</h2>${shelf(me, true)}</section>`;
     }
     const got = flash?.kind === 'got', late = me.age + (performance.now() - at) / 1000 >= SKIP_AFTER;

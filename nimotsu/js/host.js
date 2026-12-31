@@ -2,7 +2,7 @@
 import { qrSvg } from '../static/framework/kit/room.js';
 import { esc, render } from '../static/framework/kit/ui.js';
 import { Clock } from './clock.js';
-import { COURSES, MAX_PLAYERS, MIN_PLAYERS, ROUNDS, TIME } from './game.js';
+import { COURSES, MAX_PLAYERS, MIN_PLAYERS, OPEN_ROUNDS, ROUNDS, TIME } from './game.js';
 import { shape } from './shapes.js';
 import { sounds } from './sound.js';
 
@@ -52,7 +52,10 @@ export function startHost({ root, connect, url = null }) {
   const act = (action, label, kind = 'main', extra = '') => `<button type="button" class="btn btn-${kind}" data-act="${action}" ${extra}>${label}</button>`;
   const blind = () => state.rounds.filter((r) => !r.open);
   const best = () => Math.max(0, ...blind().map((r) => r.score));
-  const title = () => (state.open ? '見える回' : `${state.round}回目`);
+  /** 見える回のうち、いちばんよかった回。声だけの回とは、これとくらべる。 */
+  const seenBest = () => state.rounds.filter((r) => r.open).sort((a, b) => b.score - a.score)[0];
+  const nth = () => state.round + OPEN_ROUNDS;
+  const title = () => (state.open ? `見える回${state.course === 'both' ? ` ${nth()}回目` : ''}` : `${state.round}回目`);
 
   /** 伝票を配る人を、チームで決めるところ。押すと入れ替わる。 */
   function roles() {
@@ -72,28 +75,34 @@ export function startHost({ root, connect, url = null }) {
     return `<section class="lobby"><div class="intro"><h1>なまえのない荷物</h1>
         ${state.course === 'open' ? `<ol><li>仲間がほしい形が<b>見える</b></li><li>棚にあったら、<b>その人へ送る</b></li></ol>
         <p>${TIME.open}秒で、全員で何個送れるか。</p>` : `<ol><li>伝票の形は、<b>だれかの棚</b>にある</li><li>どんな形か、<b>声で伝える</b></li><li>棚にあったら、<b>頼んだ人へ送る</b></li></ol>
-        <p>${state.course === 'both' ? `最初の${TIME.open}秒だけ、仲間の伝票が見える。<br>` : ''}${TIME.play}秒の配達を${ROUNDS}回。あいだに1分の作戦会議。<br><b>スマホの画面を見せるのだけは禁止。</b>ほかは何をしてもいい。</p>`}</div>
+        <p>${state.course === 'both' ? `はじめの${OPEN_ROUNDS}回は、伝票が見える${TIME.open}秒。個人で競う。<br>そのあと、声だけの` : ''}${TIME.play}秒の配達を${ROUNDS}回。あいだに1分の作戦会議。<br><b>スマホの画面を見せるのだけは禁止。</b>ほかは何をしてもいい。</p>`}</div>
       <div class="join">${url ? `<div class="qr" role="img" aria-label="参加用のQRコード">${qrSvg(url)}</div><p>スマホで読み取って参加</p><small>${esc(url.replace(/^https?:\/\//, ''))}</small>` : ''}</div>
       ${n > 1 && state.course !== 'open' ? roles() : n > 1 ? `<div class="roles"><h2>${n}人が参加中</h2>${seat()}<ul class="names">${state.players.map((p) => `<li>${esc(p.name)}</li>`).join('')}</ul></div>` : `<p class="crew">${n ? esc(state.players[0].name) : `${MIN_PLAYERS}〜${MAX_PLAYERS}人で遊べます`}</p>`}
       <div class="go"><div class="course" role="group" aria-label="遊び方">${COURSES.map((c) => `<button type="button" data-course="${c}" aria-pressed="${state.course === c}">${{ both: '見える回から', blind: '声だけ', open: '見える回だけ' }[c]}</button>`).join('')}</div>
         ${act('START', missing > 0 ? `あと${missing}人` : `${n}人で始める`, 'main', missing > 0 ? 'disabled' : '')}</div></section>`;
   }
 
-  const ready = () => `<section class="ready"><p>${state.open ? '見える回' : `${state.round}回目の配達`}</p><strong data-clock></strong><p>${state.open ? 'スマホに、仲間がほしい形が見える。棚にあったら、その人へはじく。' : state.round === 1 ? `${state.rounds.length ? 'もう見えない。<br>' : ''}スマホの上の形を、声で伝える。棚の形を頼まれたら、その人へ。` : `前回は ${state.rounds.at(-1).score}個`}</p></section>`;
+  const ready = () => `<section class="ready"><p>${state.open ? title() : `${state.round}回目の配達`}</p><strong data-clock></strong><p>${state.open ? (state.rounds.length ? 'もう1回。棚の形は、さっきと同じ。' : 'スマホに、仲間がほしい形が見える。棚にあったら、その人へはじく。') : state.round === 1 ? `${state.rounds.length ? 'もう見えない。<br>' : ''}スマホの上の形を、声で伝える。棚の形を頼まれたら、その人へ。` : `前回は ${state.rounds.at(-1).score}個`}</p></section>`;
 
   function play() {
-    const prev = blind().at(-1), seen = state.rounds.find((r) => r.open), top = best();
+    const prev = blind().at(-1), seen = seenBest(), top = best();
     const boxes = Math.min(state.sent, 80);
     return `<section class="play"><header><b>${title()}</b><span class="time"><i data-clock></i>秒</span></header>
-      <div class="tally"><strong>${state.score}</strong><span>個</span>
-        <p>${prev ? `前回 ${prev.score}個${top > prev.score ? `　最高 ${top}個` : ''}` : seen ? `見える回は ${same ? '' : `${TIME.play}秒なら `}${pace(seen)}個` : state.open && state.best ? `最高 ${state.best}個` : 'まずは1個'}</p></div>
+      ${state.open ? `<div class="race">${solo(state.race)}<p>みんなで ${state.score}個${state.course === 'open' && state.best ? `　最高 ${state.best}個` : ''}</p></div>` : `<div class="tally"><strong>${state.score}</strong><span>個</span>
+        <p>${prev ? `前回 ${prev.score}個${top > prev.score ? `　最高 ${top}個` : ''}` : seen ? `見える回は ${same ? '' : `${TIME.play}秒なら `}${pace(seen)}個` : 'まずは1個'}</p></div>`}
       <div class="pop ${popped?.type ?? ''}" role="status">${popped ? (popped.type === 'sent' ? `${shape(popped.shape)}<p>${name(popped.from)}の荷物を<br>${name(popped.to)}が送った</p>` : `<b>ちがう荷物！</b><p>${name(popped.to)}　1個減る</p>`) : ''}</div>
       <div class="belt" aria-hidden="true">${'<i></i>'.repeat(boxes)}</div></section>`;
   }
 
+  /** 見える回の、個人の成績。配達中は席の順、終わったら多い順。 */
+  function solo(list, sorted = false) {
+    const top = Math.max(1, ...list.map((c) => c.gave)), rows = sorted ? [...list].sort((a, b) => b.gave - a.gave) : list;
+    return `<ol class="solo">${rows.map((c) => `<li class="${sorted && c.gave === top ? 'top' : ''}"><span>${name(c.no)}</span><i style="--w:${c.gave / top}"></i><b>${c.gave}</b></li>`).join('')}</ol>`;
+  }
+
   /** 1回ずつの棒。まだの回は空けておく。 */
   function bars() {
-    const seen = state.rounds.find((r) => r.open), list = Array.from({ length: ROUNDS }, (_, i) => blind()[i]);
+    const seen = seenBest(), list = Array.from({ length: ROUNDS }, (_, i) => blind()[i]);
     if (seen) list.unshift(seen);
     const max = Math.max(1, ...state.rounds.map((r) => r.pace));
     return `<ol class="bars${seen ? ' six' : ''}" style="--n:${list.length}">${list.map((r, i) => {
@@ -101,15 +110,25 @@ export function startHost({ root, connect, url = null }) {
     }).join('')}</ol>`;
   }
 
+  /** 見える回のあと。ここだけ、個人の成績を出す。 */
+  function rest() {
+    const more = state.openLeft > 0;
+    return `<section class="meet rest"><header><h1>${more ? 'ひと息' : '作戦会議'}</h1><span class="time"><i data-clock></i>秒</span>${act('MORE', '＋30秒', 'sub')}${act('NEXT', more ? 'もう1回' : '次の配達へ')}</header>
+      <aside><h2>個人の成績<small>送った数。みんなで ${state.rounds.at(-1).score}個</small></h2>${solo(state.race, true)}</aside>
+      <div class="next">${more ? '<h2>もう1回、見える回</h2><p>棚の形は、いまと同じ。</p>' : '<h2>次からは、仲間の伝票が見えない</h2><p>使えるのは声だけ。形も、すべて新しくなる。<br>個人の成績はここまで。ここからは、チームで何個届くか。</p>'}</div>
+      ${more ? '' : roles()}</section>`;
+  }
+
   function meet() {
-    const r = state.rounds.at(-1), prev = blind().at(-2), diff = prev && !r.open ? r.score - prev.score : 0;
+    if (state.open) return rest();
+    const r = state.rounds.at(-1), prev = blind().at(-2), diff = prev ? r.score - prev.score : 0;
     const known = state.shapes?.filter((s) => s.count).length;
     return `<section class="meet"><header><h1>作戦会議</h1><span class="time"><i data-clock></i>秒</span>${act('MORE', '＋30秒', 'sub')}${act('NEXT', '次の配達へ')}</header>
       <aside><h2>${r.score}個 届いた${diff > 0 ? `<small>前回より ${diff}個多い</small>` : ''}</h2>${bars()}
         <p>${r.sec === null ? '' : `1個 平均${sec(r.sec)}`}${r.missed ? `　まちがい ${r.missed}回` : ''}</p></aside>
-      ${r.open ? '<div class="next"><h2>次からは、仲間の伝票が見えない</h2><p>形も、すべて新しくなる。使えるのは声だけ。</p></div>' : `<div class="known"><h2>これまでに届いた形 <small>${known}／${state.shapes.length}</small></h2>
+      <div class="known"><h2>これまでに届いた形 <small>${known}／${state.shapes.length}</small></h2>
         <ul style="--cols:${state.shapes.length > 24 ? 7 : state.shapes.length > 12 ? 6 : 4}">${state.shapes.map((s) => (s.count ? `<li>${shape(s.shape)}<small>${sec(s.latest)}</small></li>` : '<li class="unknown">？</li>')).join('')}</ul>
-        <p>秒数は、いちばん最近届いたときにかかった時間</p></div>`}
+        <p>秒数は、いちばん最近届いたときにかかった時間</p></div>
       ${roles()}</section>`;
   }
 
