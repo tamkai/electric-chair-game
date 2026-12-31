@@ -21,7 +21,7 @@ export function startHost({ root, connect, url = null }) {
       state = next;
       const now = `${state.phase}:${state.open}:${state.round}`;
       if (now !== key) {
-        if (!first) ({ PLAY: sounds.start, MEET: sounds.stop, REPORT: sounds.report })[state.phase]?.();
+        if (!first) ({ PLAY: sounds.start, MEET: sounds.stop, LOOK: sounds.meet, REPORT: sounds.report })[state.phase]?.();
         key = now;
         popped = null;
       }
@@ -80,6 +80,14 @@ export function startHost({ root, connect, url = null }) {
   const title = () => (state.open ? `昼の配達${state.course === 'both' ? ` ${nth()}回目` : ''}` : `夜の配達 ${state.round}回目`);
   const heading = (title, next) => `<header><h1>${title}</h1><span class="talk">話し始めて <b data-talk></b></span>${state.players.filter((p) => p.online).length < MIN_PLAYERS ? act('NEXT', '2人から進めます', 'main', 'disabled') : act('NEXT', next)}</header>`;
 
+  /** 夜に使う荷物の一覧。日が暮れる前にだけ見せる。だれの棚にあるかは、話して確かめる。 */
+  function look() {
+    const n = state.board.length;
+    return `<section class="look">${heading('夜に運ぶ荷物', '夜の配達へ')}
+      <p>${state.moved ? '<b>人数が変わったので、並べ直しました。</b>' : ''}自分の棚の形は、何番？　だれが何を持っているか、明るいうちに話そう。<br>夜になると、この一覧は見えない。${state.numbers ? '伝票には番号が出るが、棚には出ない。' : ''}</p>
+      <ol class="${n > 21 ? 'tall' : ''}" style="--cols:${Math.ceil(n / 3)};--wide:${Math.ceil(Math.sqrt(n * 0.9))}">${state.board.map((s, i) => `<li><b>${i + 1}</b>${shape(s)}</li>`).join('')}</ol></section>`;
+  }
+
   /** 伝票を配る人を、チームで決めるところ。押すと入れ替わる。 */
   function roles() {
     const all = state.players.every((p) => p.teller), crew = state.players.filter((p) => p.online);
@@ -91,13 +99,13 @@ export function startHost({ root, connect, url = null }) {
   const same = TIME.open === TIME.play, pace = (r) => Math.round(r.pace);
   const style = (r) => (r.open ? (same ? '各自' : `${TIME.play}秒なら`) : r.tellers ? `伝え役${r.tellers}` : '全員');
 
-  function draw() { render(view, { LOBBY: lobby, READY: ready, PLAY: play, MEET: meet, REPORT: ending }[state.phase]()); talk(); }
+  function draw() { render(view, { LOBBY: lobby, READY: ready, PLAY: play, MEET: meet, LOOK: look, REPORT: ending }[state.phase]()); talk(); }
 
   function lobby() {
     const n = state.players.length, missing = MIN_PLAYERS - n;
     return `<section class="lobby"><div class="intro"><h1>なまえのない荷物</h1>
-        <ul class="modes">${state.course === 'blind' ? '' : `<li data-mode="day">${scene('60 190 480 170')}<h2>${mark(false)}昼の配達<small>${TIME.open}秒${state.course === 'both' ? ` × ${OPEN_ROUNDS}回` : ''}</small></h2><p>仲間がほしい形が<b>見える</b>。棚にあったら、その人へ送る。</p></li>`}
-          ${state.course === 'open' ? '' : `<li data-mode="night">${scene('680 190 480 170')}<h2>${mark(true)}夜の配達<small>${TIME.play}秒 × ${ROUNDS}回</small></h2><p>停電で見えない。<b>声で</b>伝えて、持っている人に送ってもらう。</p></li>`}</ul>
+        <ul class="modes">${state.course === 'blind' ? '' : `<li data-mode="day">${scene('60 190 480 170')}<h2>${mark(false)}昼の配達<small>${TIME.open}秒${state.course === 'both' ? ` × ${OPEN_ROUNDS}回` : ''}</small></h2><p class="why">一人ひとりの成長を、チームで支える</p><p>仲間がほしい形が<b>見える</b>。持っていたら送る。</p></li>`}
+          ${state.course === 'open' ? '' : `<li data-mode="night">${scene('680 190 480 170')}<h2>${mark(true)}夜の配達<small>${TIME.play}秒 × ${ROUNDS}回</small></h2><p class="why">チームで、最大の力を出す</p><p>停電で見えない。<b>声で</b>伝えて、送ってもらう。</p></li>`}</ul>
         <p>${state.course === 'open' ? '全員で何個送れるか。' : '<b>スマホの画面を見せるのだけは禁止。</b>ほかは何をしてもいい。'}</p></div>
       <div class="join">${url ? `<div class="qr" role="img" aria-label="参加用のQRコード">${qrSvg(url)}</div><p>スマホで読み取って参加</p><small>${esc(url.replace(/^https?:\/\//, ''))}</small>` : ''}</div>
       ${n > 1 && state.course !== 'open' ? roles() : n > 1 ? `<div class="roles"><h2>${n}人が参加中</h2>${seat()}<ul class="names">${state.players.map((p) => `<li>${esc(p.name)}</li>`).join('')}</ul></div>` : `<p class="crew">${n ? esc(state.players[0].name) : `${MIN_PLAYERS}〜${MAX_PLAYERS}人で遊べます`}</p>`}
@@ -148,11 +156,11 @@ export function startHost({ root, connect, url = null }) {
   function rest() {
     const more = state.openLeft > 0, [now, before] = state.rounds.filter((r) => r.open).map((r) => r.score).reverse();
     const times = before > 0 && now > before ? now / before : null;
-    return `<section class="meet rest ${state.lines ? 'solo' : ''}">${heading(more ? 'コツの交換' : '作戦会議', more ? '昼の2回目へ' : '夜の配達へ')}
+    return `<section class="meet rest ${state.lines ? 'solo' : ''}">${heading(more ? 'コツの交換' : '作戦会議', more ? '昼の2回目へ' : '夜の準備へ')}
       <aside><h2>みんなで ${before === undefined ? '' : `${before} → `}${now}個${times ? `<small>${times < 1.05 ? `${now - before}個 伸びた` : `${Number(times.toFixed(1))}倍に伸びた`}</small>` : ''}</h2>${state.lines ? solos() : each()}
         <p>${before === undefined ? '1人ずつの、送った数' : state.lines ? '薄い線が1回目、黒い線が2回目' : '白が1回目、黒が2回目'}${act('LINES', state.lines ? 'グラフを隠す' : 'グラフを出す', 'link')}</p></aside>
       <div class="lines">${chart(state.chart, names())}</div>
-      <div class="next">${more ? '<h2>次も、同じ棚でもう1回</h2><p>どうやって見つけた？　どこで止まった？<br>やり方を話して、みんなの数を増やそう。</p>' : '<h2>次は、夜の配達</h2><p>停電で、仲間の伝票が見えなくなる。<br>使えるのは声だけ。形も、すべて新しくなる。</p>'}</div>
+      <div class="next">${more ? '<h2>次も、同じ棚でもう1回</h2><p>どうやって見つけた？　どこで止まった？<br>やり方を話して、みんなの数を増やそう。</p>' : '<h2>次は、夜の配達</h2><p>チームの力を、どこまで出せるか。<br>伝票は見えなくなり、使えるのは声だけ。</p>'}</div>
       ${more ? '' : roles()}</section>`;
   }
 

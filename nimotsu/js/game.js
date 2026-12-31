@@ -28,11 +28,14 @@ const now = () => Date.now() / 1000;
 const score = ({ sent, missed }) => Math.max(0, sent - missed);
 
 export const newRoom = () => ({
-  phase: 'LOBBY',  // LOBBY → READY → PLAY → MEET →（READY に戻って5回）→ REPORT
+  phase: 'LOBBY',  // LOBBY → READY → PLAY → MEET →（READY に戻ってくり返す）→ REPORT。声だけの回の前に一度だけ LOOK（荷物の一覧を見て話す）
   players: {},     // id -> { no, name }。no は画面に出してよい番号
   course: 'both', open: false, // open は、いまが見える回か
   orders: 1,       // 見える回で、1人が同時に出す注文の数（1か2）。2にしても、効くのは3〜5人のときだけ
   lines: true,     // コツの交換で、1人ずつのグラフを出すか
+  numbers: true,   // 声だけの回の伝票に、一覧の番号を出すか。棚には出さない（番号だけで済み、覚えたり伝えたりする必要がなくなるため）
+  board: [],       // 声だけの回で使う形を、ばらばらに並べたもの。番号は並び順で、最後まで変えない
+  moved: false,    // 一覧を見ている間に人数が変わり、並べ直したか
   best: 0,         // 見える回だけで遊ぶときの、この部屋の最高
   metAt: 0,        // 話し合いを始めた時刻
   round: 0, endsAt: 0, // 話し合いの間は 0（時間では進まない）。 見える回は 0 以下（最後の見える回が 0）、見えない回は 1〜5
@@ -90,6 +93,10 @@ function lead(room, type, data, here) {
       if (room.phase !== 'MEET' || !room.open || typeof data.on !== 'boolean') return false;
       room.lines = data.on;
       return true;
+    case 'NUMBERS':
+      if (room.phase === 'PLAY' || typeof data.on !== 'boolean') return false;
+      room.numbers = data.on;
+      return true;
     case 'TELLER': { // 伝え役と聞き役を入れ替える。伝え役は必ず1人残す
       const id = here.find((i) => room.players[i].no === data.no);
       if (!id || !['LOBBY', 'MEET'].includes(room.phase)) return false;
@@ -108,7 +115,7 @@ function lead(room, type, data, here) {
       Object.assign(room, newRoom(), { players, ...keep(room) });
       return begin(room, here);
     }
-    case 'NEXT': return room.phase === 'MEET' && enough(here) && begin(room, here);
+    case 'NEXT': return ['MEET', 'LOOK'].includes(room.phase) && enough(here) && begin(room, here);
     case 'RESET':
       if (room.phase === 'LOBBY') return false;
       Object.assign(room, newRoom(), { players: room.players, ...keep(room) });
@@ -118,7 +125,7 @@ function lead(room, type, data, here) {
 }
 
 /** 次のゲームにも持ちこすもの。 */
-const keep = ({ quiet, course, orders, lines, best, seq }) => ({ quiet, course, orders, lines, best, seq });
+const keep = ({ quiet, course, orders, lines, numbers, best, seq }) => ({ quiet, course, orders, lines, numbers, best, seq });
 
 /** 伝票を配る人。伝え役が全員いなくなったときと、見える回は、全員に配る。 */
 function tellers(room, here) {
@@ -154,16 +161,28 @@ function begin(room, here) {
   const left = openLeft(room), open = left > 0;
   if (room.open && !open) Object.assign(room, { shown: room.pool, pool: [], shelves: {}, past: {} }); // 見えない回は、だれも見たことのない形で始める
   room.open = open;
-  deal(room, here);
+  const looking = room.phase === 'LOOK', dealt = deal(room, here);
+  if (!open) number(room);
+  // 声だけの回に入る前に、荷物の一覧を見て話す。見ている間に顔ぶれが変わったら、並べ直してもう一度見せる
+  if (!open && (looking ? dealt : !room.rounds.some((r) => !r.open))) {
+    Object.assign(room, { phase: 'LOOK', endsAt: 0, metAt: looking ? room.metAt : now(), moved: looking, slips: {}, last: null });
+    return true;
+  }
   room.round = open ? 1 - left : Math.max(0, room.round) + 1;
   Object.assign(room, { phase: 'READY', endsAt: now() + (room.round === 1 ? TIME.dark : !room.rounds.length ? TIME.first : TIME.ready), slips: {}, locks: {}, sent: 0, missed: 0, last: null });
   return true;
 }
 
-/** 棚は5回とも同じ。「寝ギツネはカイ」と覚えられるようにするため。顔ぶれが変わったときだけ配り直す。 */
+/** 声だけの回の形に番号を付ける。形が入れ替わったときは、空いた番号に入れる。 */
+function number(room) {
+  const fresh = mix(room.pool.filter((s) => !room.board.includes(s)));
+  room.board = [...room.board.map((s) => (room.pool.includes(s) ? s : fresh.pop())), ...fresh].filter((s) => s !== undefined);
+}
+
+/** 棚は5回とも同じ。「寝ギツネはカイ」と覚えられるようにするため。顔ぶれが変わったときだけ配り直し、true を返す。 */
 function deal(room, here) {
   const before = Object.keys(room.shelves);
-  if (before.length === here.length && here.every((id) => before.includes(id))) return;
+  if (before.length === here.length && here.every((id) => before.includes(id))) return false;
   const size = shelfSize(here.length), total = size * here.length;
   const seen = (s) => room.log.filter((l) => l.shape === s).length;
   const known = [...room.pool].sort((a, b) => seen(b) - seen(a)); // 覚えた形から残す
@@ -172,6 +191,7 @@ function deal(room, here) {
   room.pool = [...known, ...fresh, ...rest.filter((i) => room.shown.includes(i))].slice(0, total); // 足りないときだけ、見える回の形も使う
   const cards = mix([...room.pool]);
   room.shelves = Object.fromEntries(here.map((id, i) => [id, cards.slice(i * size, (i + 1) * size)]));
+  return true;
 }
 
 /** 見える回で、1人が出す注文の枠の数。2人は相手が1人なので増やしても変わらず、6人以上は画面に入らない。 */
@@ -354,10 +374,12 @@ export function viewFor(room, who, { here }) {
     race: room.open && ['PLAY', 'MEET'].includes(phase) ? race(room).map((c) => ({ ...c, before: room.course === 'both' ? rounds[round + OPEN_ROUNDS - 2]?.gave[c.no] ?? null : null })) : null,
     chart: !me && ['PLAY', 'MEET'].includes(phase) ? chart(room) : null,
     lines: !me && phase === 'MEET' && room.open && room.lines ? lines(room) : null,
-    talked: phase === 'MEET' ? Math.max(0, t - room.metAt) : null,
+    // 一覧は親機だけに、見て話す間だけ出す。だれの棚の形かは出さない
+    board: !me && phase === 'LOOK' ? room.board : null, moved: room.moved, numbers: room.numbers,
+    talked: ['MEET', 'LOOK'].includes(phase) ? Math.max(0, t - room.metAt) : null,
     openLeft: openLeft(room),
     report: phase === 'REPORT' ? report(room) : null,
-    me: me ? { no: me.no, name: me.name, shelf: room.shelves[who] ?? null, teller: !room.quiet.includes(who), slips: room.open ? [] : (room.slips[who] ?? []).map((s) => s.shape), age: room.slips[who]?.[0] ? t - room.slips[who][0].at : 0,
+    me: me ? { no: me.no, name: me.name, shelf: room.shelves[who] ?? null, teller: !room.quiet.includes(who), slips: room.open ? [] : (room.slips[who] ?? []).map((s) => s.shape), nos: room.numbers && !room.open ? (room.slips[who] ?? []).map((s) => room.board.indexOf(s.shape) + 1) : null, age: room.slips[who]?.[0] ? t - room.slips[who][0].at : 0,
       targets: here.filter((id) => id !== who && room.slips[id]?.length).map((id) => ({ no: players[id].no, shapes: room.open ? room.slips[id].map((s) => s.shape) : [] })).sort((a, b) => a.no - b.no), lock: Math.max(0, (room.locks[who] ?? 0) - t) } : null,
   };
 }

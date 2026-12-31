@@ -25,7 +25,7 @@ export const scene = (view = '0 0 1200 900') => `<svg class="scene" viewBox="${v
 export const mark = (night) => `<svg class="mark" viewBox="0 0 40 40" aria-hidden="true">${night ? '<path d="M27 4a16 16 0 1 0 9 22A14 14 0 0 1 27 4Z"/>'
   : `<circle cx="20" cy="20" r="8.5"/>${range(8).map((i) => `<rect x="18" y="1" width="4" height="7" rx="2" transform="rotate(${i * 45} 20 20)"/>`).join('')}`}</svg>`;
 
-const isNight = ({ phase, course, open }) => (phase === 'LOBBY' ? course === 'blind' : phase !== 'REPORT' && !open); // 終わると明かりが戻る
+const isNight = ({ phase, course, open }) => (phase === 'LOBBY' ? course === 'blind' : !['REPORT', 'LOOK'].includes(phase) && !open); // 一覧を見ている間はまだ明るい。終わると明かりが戻る
 
 /** 明かりが落ちるまで。[ミリ秒, 夜か]。まぶしくならないよう、点滅は2回だけ。 */
 const FALL = [[1100, true], [1350, false], [1750, true], [2000, false], [2500, true]];

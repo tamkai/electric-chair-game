@@ -81,6 +81,7 @@ export function startPlayer({ root, connect }) {
     if (!me.shelf) return say('次の配達から参加できます', '少し待っていてください。');
     if (phase === 'READY' && mood.falling) return `${scene()}${say('日が暮れてきた')}`;
     if (phase === 'READY') return scene() + say('<b class="big" data-clock></b>', state.open ? '仲間がほしい形が見える。<br>棚にあったら、その人へはじく。' : me.teller ? '停電で、仲間の伝票は見えない。<br>画面は見せず、声で伝える。' : 'あなたは聞くだけ。伝票はありません。');
+    if (phase === 'LOOK') return `<div class="mine"><h1>あなたの棚</h1><p>大きい画面で番号を見つけて、<br>何を持っているか、みんなに話そう。</p>${shelf(me, false)}<p class="role">夜は<b>${me.teller ? '伝票あり' : '聞くだけ'}</b></p></div>`;
     if (phase === 'MEET' && state.open && state.openLeft) return `<div class="mine"><h1>${mine(me).gave}個 送った</h1><p>やり方を、みんなで教え合おう。<br>次も、この棚です。</p>${shelf(me, false)}</div>`;
     if (phase === 'MEET' && state.open) return say(mine(me).before === null ? `${mine(me).gave}個 送った` : `${mine(me).before} → ${mine(me).gave}個`, '次は、夜の配達。<br>使えるのは声だけ。', `<p class="role">次は<b>${me.teller ? '伝票あり' : '聞くだけ'}</b></p>`);
     if (phase === 'MEET') return `<div class="mine"><h1>作戦会議</h1><p>あなたの棚。次もこの形が並びます。</p><p class="role">次は<b>${me.teller ? '伝票あり' : '聞くだけ'}</b></p>${shelf(me, false)}</div>`;
@@ -112,10 +113,10 @@ export function startPlayer({ root, connect }) {
     const got = flash?.kind === 'got', late = me.age + (performance.now() - at) / 1000 >= SKIP_AFTER;
     const [now, ...later] = me.slips;
     const top = now === undefined ? `<p class="none">${me.teller ? '伝票を待っています…' : '仲間の声を聞いて、<br>棚から送る'}</p>`
-      : `<div class="now">${shape(now)}${late ? '<button type="button" class="btn btn-sub" data-act="skip">後まわし</button>' : ''}</div>${later.length ? `<div class="later"><span>次</span>${later.map((s) => shape(s)).join('')}</div>` : ''}`;
+      : `<div class="now">${shape(now)}${late ? '<button type="button" class="btn btn-sub" data-act="skip">後まわし</button>' : ''}</div>${later.length ? `<div class="later"><span>次</span>${later.map((s, i) => `${me.nos ? `<b>${me.nos[i + 1]}</b>` : ''}${shape(s)}`).join('')}</div>` : ''}`;
     const many = me.targets.length > 1;
     const hint = me.lock ? `ちがう荷物！ ${LOCK}秒待って` : flash && !got ? flash.text : !many ? 'あなたの棚　頼まれたら押す' : picked !== null ? 'だれの荷物？' : 'あなたの棚　頼んだ人へはじく';
-    return `<section class="slip ${got ? 'got' : ''} ${me.teller || now !== undefined ? '' : 'quiet'}"><header><b>${now === undefined ? 'あなたは聞くだけ' : 'この形を声で伝える'}</b><span data-clock></span></header>
+    return `<section class="slip ${got ? 'got' : ''} ${me.teller || now !== undefined ? '' : 'quiet'}"><header><b>${now === undefined ? 'あなたは聞くだけ' : me.nos ? `<strong>${me.nos[0]}</strong>番を声で伝える` : 'この形を声で伝える'}</b><span data-clock></span></header>
         ${top}${got ? `<p class="stamp">${flash.text}</p>` : ''}</section>
       <section class="mine ${me.lock ? 'locked' : ''}">${many ? targets(me) : ''}<h2>${hint}</h2>${shelf(me, true)}</section>`;
   }

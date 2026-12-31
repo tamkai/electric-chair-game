@@ -26,6 +26,8 @@ test('親機とスマホ3台で始め、相手の棚から届く。抜けた人�
   host.send('COURSE', { course: 'blind' });
   await host.until((s) => s.course === 'blind');
   host.send('START');
+  await host.until((s) => s.phase === 'LOOK' && s.board.length === 15);
+  host.send('NEXT');
   await host.until((s) => s.phase === 'READY');
   await sleep(TIME.dark * 1000 + 100);
   phones[0].send('TICK');

@@ -11,7 +11,7 @@ function table(n, course = 'blind') {
   const room = newRoom(), ids = Array.from({ length: n }, (_, i) => `P-${i + 1}`), t = { room, here: [] };
   t.act = (who, type, data = {}) => handle(room, who, type, data, { host: who === 'HOST', here: t.here });
   t.next = (s) => { wait(s); return t.act('P-1', 'TICK'); };
-  t.play = () => { while (room.phase !== 'PLAY') t.next(TIME.dark); }; // 始まるまで待つ
+  t.play = () => { while (room.phase !== 'PLAY') { if (room.phase === 'LOOK') t.act('HOST', 'NEXT'); t.next(TIME.dark); } }; // 始まるまで待つ
   t.go = () => { assert.ok(t.act('HOST', 'NEXT')); t.play(); }; // 話し合いを終えて、次の配達へ
   t.owner = (shape) => Object.keys(room.shelves).find((id) => room.shelves[id].includes(shape));
   t.deliver = (from) => { const { shape } = room.slips[from][0]; return t.act(t.owner(shape), 'TAP', { shape, to: room.players[from].no }); };
@@ -89,7 +89,7 @@ test('5回で終わり、棚は最後まで同じ。伸びた倍率と、いち�
   assert.equal(report.shrunk.length, 3);
   assert.equal(report.links.reduce((sum, l) => sum + l.count, 0), 39);
   assert.ok(report.links.every((l) => l.pair[0] < l.pair[1]));
-  assert.ok(t.act('HOST', 'START'));
+  assert.ok(t.act('HOST', 'START')); t.play();
   assert.equal(room.round, 1);
   assert.equal(room.rounds.length, 0);
 });
@@ -333,4 +333,36 @@ test('グラフの線は、最後がチームの合計と同じ。くらべる�
   assert.deepEqual([seen[0].length, voice[0].length], [TIME.open, TIME.play]);
   assert.deepEqual([seen[0].before, seen[1].before], [null, seen[0].now]);
   assert.deepEqual([voice[0].before, voice[1].before], [null, voice[0].now]);
+});
+
+test('夜の前に、全部の形を番号つきで親機に出す。番号は最後まで変わらず、伝票に出すかは選べる', () => {
+  for (const course of ['both', 'blind']) {
+    const t = table(4, course), { room } = t, view = (id = 'HOST') => viewFor(room, id, { here: t.here });
+    t.act('HOST', 'START');
+    if (course === 'both') { t.play(); t.next(TIME.open); assert.equal(view().board, null); t.go(); t.next(TIME.open); assert.ok(t.act('HOST', 'NEXT')); }
+    assert.equal(room.phase, 'LOOK');
+    assert.equal(t.next(3600), false);
+    assert.equal(room.numbers, true);
+    assert.ok(t.act('HOST', 'NUMBERS', { on: false }));
+    const { board } = view();
+    assert.deepEqual([...board].sort(), Object.values(room.shelves).flat().sort());
+    assert.equal(view('P-1').board, null);
+    assert.equal(view('P-1').me.shelf.length, 4);
+    t.here = ['P-1', 'P-2', 'P-3']; // 見ている間に1人抜けたら、並べ直してもう一度見せる
+    assert.ok(t.act('HOST', 'NEXT'));
+    assert.deepEqual([room.phase, view().moved, view().board.length], ['LOOK', true, 15]);
+    const numbered = view().board;
+    assert.deepEqual([...numbered].sort(), Object.values(room.shelves).flat().sort());
+    assert.ok(t.act('HOST', 'NEXT'));
+    assert.equal(room.phase, 'READY');
+    t.play();
+    assert.equal(room.round, 1);
+    assert.deepEqual([view().board, view('P-1').me.nos], [null, null]);
+    t.next(TIME.play);
+    assert.equal(t.act('P-1', 'NUMBERS', { on: true }), false);
+    assert.ok(t.act('HOST', 'NUMBERS', { on: true }));
+    t.go(); // 2回目からは、一覧を出さずに始まる
+    const { slips, nos } = view('P-2').me;
+    assert.deepEqual(nos.map((no) => numbered[no - 1]), slips);
+  }
 });
