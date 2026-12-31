@@ -174,10 +174,10 @@ ul, ol { list-style: none; padding: 0; }
 .bars b { font-family: var(--display); font-weight: 400; font-size: 1.4em; line-height: 1.2; }
 .bars span { border-top: 0.15em solid var(--fg); width: 100%; font-size: 0.8em; white-space: nowrap; }
 .bars span small { display: block; line-height: 1.5; min-height: 1.5em; }
-.bars.two small { min-height: 3em; }
 .bars.six { gap: 0.4em; grid-template-columns: 1.5fr repeat(5, minmax(0, 1fr)); }
 .six b { font-size: 1.15em; }
 .six span small { font-size: 0.68em; line-height: 2; min-height: 2em; }
+.bars.two span small { line-height: 1.5; min-height: 3em; }
 
 .host .meet { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1.02fr); gap: 0.8em 1.4em; padding-block: 1.2em; }
 @container (min-aspect-ratio: 1/1) {
