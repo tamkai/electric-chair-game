@@ -12,6 +12,7 @@ export function startPlayer({ root, connect }) {
   const vibrate = (pattern) => navigator.vibrate?.(pattern);
   let state = null, editing = false, seen = 0, flash = null, flashTimer = null, skipTimer = null, at = 0, lockTimer = null;
   let picked = null; // 押して選んだ形
+  const arrived = new Map(); // 注文の枠が2つのとき、届いたばかりの枠。「番号:枠」-> 届いた形
   const flick = new Flick(panel);
 
   const net = connect({
@@ -19,8 +20,9 @@ export function startPlayer({ root, connect }) {
       const first = !state, before = state;
       state = next;
       const { last, me } = state;
-      if (before && before.phase !== state.phase) { flash = null; vibrate(60); }
+      if (before && before.phase !== state.phase) { flash = null; arrived.clear(); vibrate(60); }
       if (last && last.seq !== seen && !first && me) react(last, me.no);
+      if (last?.slot !== undefined && last.seq !== seen && !first) stamp(last);
       seen = last?.seq ?? seen;
       at = performance.now();
       clearTimeout(skipTimer);
@@ -42,6 +44,14 @@ export function startPlayer({ root, connect }) {
     if (last.type !== 'sent' || (last.from !== no && last.to !== no)) return;
     show(last.from === no ? { kind: 'got', text: `${nameOf(last.to)}が送ってくれた！` } : { kind: 'gave', text: `${nameOf(last.from)}に届いた！`, shape: last.shape });
     vibrate(last.from === no ? [40, 40, 90] : 40);
+  }
+
+  /** 届いた枠に、少しの間だけ「届いた」を出してから、次の形に替える。 */
+  function stamp({ from, slot, shape: s }) {
+    if ((state.me?.targets.find((t) => t.no === from)?.shapes.length ?? 0) < 2) return;
+    const key = `${from}:${slot}`, mark = { s };
+    arrived.set(key, mark);
+    setTimeout(() => { if (arrived.get(key) === mark) { arrived.delete(key); draw(); } }, 700);
   }
 
   function show(next) {
@@ -80,7 +90,13 @@ export function startPlayer({ root, connect }) {
     const from = me.targets.findIndex((t) => t.no > me.no), around = from < 0 ? me.targets : [...me.targets.slice(from), ...me.targets.slice(0, from)];
     const n = around.length, side = n > 4 ? Math.floor((n + 1) / 4) : 0;
     const rows = side ? [around.slice(side, n - side), [...around.slice(0, side), ...around.slice(n - side)]] : [around];
-    return `<div class="targets ${picked !== null ? 'on' : ''}">${rows.map((row) => `<ul>${row.map((t) => `<li><button type="button" data-to="${t.no}" ${me.lock ? 'disabled' : ''}>${t.shape === null ? '' : shape(t.shape)}<span>${nameOf(t.no)}</span></button></li>`).join('')}</ul>`).join('')}</div>`;
+    return `<div class="targets ${picked !== null ? 'on' : ''}">${rows.map((row) => `<ul>${row.map((t) => `<li><button type="button" data-to="${t.no}" ${me.lock ? 'disabled' : ''}>${t.shapes.length > 1 ? t.shapes.map((s, k) => slot(t.no, s, k)).join('') : t.shapes.map((s) => shape(s)).join('')}<span>${nameOf(t.no)}</span></button></li>`).join('')}</ul>`).join('')}</div>`;
+  }
+
+  /** 2つある注文の枠の1つ。位置は変えず、届いた枠だけが替わる。 */
+  function slot(no, s, k) {
+    const done = arrived.get(`${no}:${k}`);
+    return `<div class="slot ${done ? 'done' : ''}">${shape(done ? done.s : s)}${done ? '<em>届いた</em>' : ''}</div>`;
   }
 
   function play(me) {

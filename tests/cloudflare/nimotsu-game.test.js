@@ -208,7 +208,7 @@ test('見える回は、全員に仲間の伝票が見える。そのあと、�
     t.act('HOST', 'START'); t.next(TIME.first);
     assert.deepEqual([room.open, room.round], [true, 1 - OPEN_ROUNDS]);
     const view = viewFor(room, 'P-1', { here: t.here });
-    assert.deepEqual(view.me.targets, t.here.slice(1).map((id) => ({ no: room.players[id].no, shape: room.slips[id][0].shape })));
+    assert.deepEqual(view.me.targets, t.here.slice(1).map((id) => ({ no: room.players[id].no, shapes: [room.slips[id][0].shape] })));
     for (let i = 0; i < 20; i++) assert.ok(t.deliver(`P-${1 + (i % n)}`));
     const { pool, shelves } = room, race = () => viewFor(room, 'HOST', { here: t.here }).race;
     t.next(TIME.open);
@@ -230,7 +230,7 @@ test('見える回は、全員に仲間の伝票が見える。そのあと、�
       t.next(TIME.meet); t.next(k === 1 ? TIME.first : TIME.ready);
       assert.deepEqual([room.phase, room.open, room.round], ['PLAY', false, k]);
       assert.equal(race(), null); // 声だけの回では、途中で個人の成績を出さない
-      assert.ok(viewFor(room, 'P-2', { here: t.here }).me.targets.every((x) => x.shape === null));
+      assert.ok(viewFor(room, 'P-2', { here: t.here }).me.targets.every((x) => !x.shapes.length));
       assert.ok(room.pool.every((s) => !pool.includes(s)));
       for (let i = 0; i < k * 2; i++) t.deliver('P-2');
       t.next(TIME.play);
@@ -271,5 +271,28 @@ test('見える回でも、同じ相手からの依頼ばかりが続かない',
       assert.ok(new Set(from).size >= n - 2, `${n}人の${no}番に頼んだのは${new Set(from).size}人`);
     }
     assert.ok(same / all < 0.15, `${n}人で続いた割合 ${same / all}`);
+  }
+});
+
+test('注文の枠を2つにすると、3〜5人の見える回だけ2つになり、届いた枠だけが替わる', () => {
+  for (const [n, size] of [[2, 1], [3, 2], [4, 2], [5, 2], [6, 1]]) {
+    const t = table(n, 'both'), { room } = t;
+    assert.ok(t.act('HOST', 'ORDERS', { n: 2 }));
+    t.act('HOST', 'START'); t.next(TIME.first);
+    for (let i = 0; i < 60; i++) {
+      const id = `P-${1 + (i % n)}`, k = i % size, before = room.slips[id].map((s) => s.shape);
+      assert.equal(before.length, size);
+      assert.ok(t.act(t.owner(before[k]), 'TAP', { shape: before[k], to: room.players[id].no }));
+      assert.equal(room.last.slot, k);
+      const after = room.slips[id].map((s) => s.shape);
+      assert.notEqual(after[k], before[k]);
+      if (size > 1) assert.equal(after[1 - k], before[1 - k]);
+      const all = Object.values(room.slips).flat().map((s) => s.shape);
+      assert.equal(new Set(all).size, n * size); // 同じ形は、同時に2か所に出ない
+    }
+    assert.deepEqual([room.sent, room.missed], [60, 0]);
+    t.next(TIME.open); t.next(TIME.rest); t.next(TIME.ready); t.next(TIME.open); t.next(TIME.meet); t.next(TIME.first);
+    assert.equal(room.open, false);
+    assert.ok(Object.values(room.slips).every((s) => s.length === 1)); // 声だけの回は変えない
   }
 });

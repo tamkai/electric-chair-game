@@ -221,6 +221,13 @@ ul, ol { list-style: none; padding: 0; }
 .open .targets { flex: 1; min-height: 0; margin: 0; grid-auto-rows: minmax(0, 1fr); }
 .open .targets button, .open .targets.on button { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: #fff; color: var(--ink); padding: 6px 4px; }
 .open .targets .shape { flex: 0 1 130px; min-height: 0; }
+.open .targets button:has(.slot), .open .targets.on button:has(.slot) { justify-content: stretch; gap: 5px; padding: 5px; background: #4a443a; color: #fff; }
+.slot { position: relative; flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; background: #fff; color: var(--ink); border-radius: 3px; padding: 4px; }
+.open .slot .shape { flex: 0 1 auto; width: 100%; height: 100%; max-height: 120px; }
+.slot.done { background: var(--ink); }
+.slot.done .shape { opacity: 0.14; filter: invert(1); }
+.slot em { position: absolute; font-family: var(--display); font-style: normal; font-weight: 400; font-size: 1.25em; color: var(--yellow); white-space: nowrap; }
+.open .targets.on .over:has(.slot) { background: var(--yellow); color: var(--ink); }
 .open .targets.on .over { background: var(--yellow); outline-color: #fff; }
 .phone section.open + .mine { margin-top: 0; }
 .targets button { width: 100%; min-height: 48px; padding: 0 4px; font: inherit; line-height: 1.15; overflow-wrap: anywhere; color: #fff; background: #4a443a; border: 0; border-radius: 4px; cursor: pointer; touch-action: manipulation; }
@@ -276,8 +283,10 @@ div.mine .shelf button { opacity: 1; cursor: default; }
 .peek main { flex: 1; min-height: 0; display: grid; grid-template-columns: 2fr 1fr; justify-content: center; gap: 12px; padding: 12px; align-items: center; }
 .peek .screen { height: 100%; }
 .table { min-height: 0; }
-.seats { display: flex; align-items: center; gap: 6px; color: #fff; padding: 6px 10px; font-size: 14px; }
-.seats button { font: inherit; min-height: 44px; padding: 0 14px; border: 0; border-radius: 6px; background: #4a443a; color: #fff; }
+.seats { display: flex; align-items: center; gap: 5px; color: #fff; padding: 6px 10px; font-size: 13px; white-space: nowrap; }
+.seats button { font: inherit; min-height: 44px; padding: 0 10px; border: 0; border-radius: 6px; background: #4a443a; color: #fff; }
+#orders { display: flex; align-items: center; gap: 5px; margin-left: 8px; }
+#orders[hidden] { display: none; }
 .seats [aria-pressed=true] { background: var(--paper); color: var(--ink); }
 .peek .host { background: var(--yellow); height: auto; aspect-ratio: 4 / 3; }
 .you { height: 100%; max-height: 800px; max-width: 420px; display: flex; flex-direction: column; min-height: 0; }

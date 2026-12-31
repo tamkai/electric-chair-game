@@ -13,7 +13,7 @@
 <body class="peek">
     <nav><button type="button" data-tab="table">iPad</button><button type="button" data-tab="you">あなたのスマホ</button></nav>
     <main>
-        <div class="table" id="table"><div class="seats" id="seats">試す人数<button type="button" data-seats="2">2人</button><button type="button" data-seats="4">4人</button><button type="button" data-seats="9">9人</button></div><div class="screen host" id="host"></div></div>
+        <div class="table" id="table"><div class="seats" id="seats">人数<button type="button" data-seats="2">2人</button><button type="button" data-seats="4">4人</button><button type="button" data-seats="9">9人</button><span id="orders">ほしい形<button type="button" data-orders="1">1つ</button><button type="button" data-orders="2">2つ</button></span></div><div class="screen host" id="host"></div></div>
         <div class="you" id="you"><div class="voices" id="say" hidden><p>仲間の声の代わり（本番では、ここは声だけ）</p><ul id="voices"></ul></div><div class="screen phone" id="phone"></div></div>
     </main>
     <script type="module">
@@ -33,10 +33,18 @@
                 if (i <= n && !here) { room.connect(id)({ onState() {} }); room.act(id, 'JOIN', { name: NAMES[i - 1] }); }
                 if (i > n && here) { room.leave(id); }
             }
+            document.getElementById('orders').hidden = n < 3 || n > 5; // 2つにできるのは3〜5人だけ
             for (const b of document.querySelectorAll('[data-seats]')) b.setAttribute('aria-pressed', Number(b.dataset.seats) === n);
         };
         room.act(ME, 'JOIN', { name: NAMES[0] });
         seats(4);
+        /** 見える回で、仲間1人がほしい形の数。見くらべるための切り替え。 */
+        const orders = (n) => {
+            room.act('HOST-1', 'ORDERS', { n });
+            for (const b of document.querySelectorAll('[data-orders]')) b.setAttribute('aria-pressed', Number(b.dataset.orders) === n);
+        };
+        orders(2);
+        document.getElementById('orders').addEventListener('click', ({ target }) => target.dataset.orders && orders(Number(target.dataset.orders)));
         document.getElementById('seats').addEventListener('click', ({ target }) => target.dataset.seats && seats(Number(target.dataset.seats)));
 
         const show = (id) => {
@@ -57,7 +65,7 @@
             render(document.getElementById('voices'), mates.filter((id) => slips[id]?.[0]).map((id) => `<li>${players[id].name}${shape(slips[id][0].shape)}</li>`).join(''));
             if (now !== 'PLAY') return;
             const busy = new Set(); // 仲間は、1人ずつ自分の速さでさばく
-            for (const [id, [slip]] of Object.entries(slips)) {
+            for (const [id, slip] of Object.entries(slips).flatMap(([id, list]) => (open ? list : list.slice(0, 1)).map((s) => [id, s]))) {
                 const owner = slip && Object.keys(shelves).find((o) => shelves[o].includes(slip.shape));
                 if (!slip || owner === ME || busy.has(owner) || t - slip.at < (open ? 3 : 6) || t - (acted[owner] ?? 0) < 3) continue;
                 busy.add(owner);
