@@ -312,6 +312,18 @@ test('グラフの線は、最後がチームの合計と同じ。くらべる�
     t.next(TIME.play);
     assert.equal(room.phase, 'MEET');
     assert.deepEqual(view().chart.now, live.chart.now); // 終わっても線は残る
+    if (room.open) { // 1人ずつの線は、見える回のあとの親機だけ。隠すこともできる
+      assert.equal(live.lines, null);
+      const { lines, race, chart } = view();
+      for (const [i, c] of race.entries()) {
+        assert.deepEqual([lines[i].no, lines[i].now.at(-1)?.[1] ?? 0], [c.no, c.gave]);
+        assert.equal(lines[i].before && (lines[i].before.at(-1)?.[1] ?? 0), chart.before && c.before);
+      }
+      assert.equal(view('P-1').lines, null);
+      assert.ok(t.act('HOST', 'LINES', { on: false })); assert.equal(view().lines, null);
+      assert.ok(t.act('HOST', 'LINES', { on: true })); assert.ok(view().lines);
+      assert.equal(t.act('P-1', 'LINES', { on: false }), false);
+    } else assert.equal(view().lines, null);
     return view().chart;
   };
   t.act('HOST', 'START');

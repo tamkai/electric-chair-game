@@ -1,7 +1,7 @@
 /** 親機。みんなで見る大きい画面。伝票の形は、ここには出さない（見れば済んでしまうため）。 */
 import { qrSvg } from '../static/framework/kit/room.js';
 import { esc, render } from '../static/framework/kit/ui.js';
-import { advance, chart, valueAt } from './chart.js';
+import { advance, chart, spark, valueAt } from './chart.js';
 import { Clock } from './clock.js';
 import { COURSES, MAX_PLAYERS, MIN_PLAYERS, OPEN_ROUNDS, ROUNDS, TIME } from './game.js';
 import { shape } from './shapes.js';
@@ -106,6 +106,9 @@ export function startHost({ root, connect, url = null }) {
   }
 
   /** 見える回の、1人ずつの数。席の順のままで、順位も強調も付けない。棒は人どうしではなく、その人の1回目と2回目をくらべる長さにする。 */
+  /** 1人ずつの小さなグラフ。席の順。 */
+  const solos = () => `<ul class="solos" style="--cols:${state.race.length <= 2 ? 1 : state.race.length <= 4 ? 2 : 3};--wide:${state.race.length <= 4 ? state.race.length : Math.ceil(state.race.length / 2)}">${state.race.map(({ no, gave, before }, i) => `<li><span>${name(no)}</span><b>${before === null ? gave : `${before}<small>→</small>${gave}`}</b>${spark(state.lines[i], state.chart.length)}</li>`).join('')}</ul>`;
+
   const each = () => `<ul class="each ${state.race.some((c) => c.before !== null) ? '' : 'once'}">${state.race.map(({ no, gave, before }) => {
     const top = Math.max(1, gave, before ?? 0);
     return `<li><span>${name(no)}</span>${before === null ? `<b>${gave}</b>` : `<div><i style="--w:${before / top}"></i><i style="--w:${gave / top}"></i></div><b>${before}<small>→</small>${gave}</b>`}</li>`;
@@ -125,9 +128,9 @@ export function startHost({ root, connect, url = null }) {
   function rest() {
     const more = state.openLeft > 0, [now, before] = state.rounds.filter((r) => r.open).map((r) => r.score).reverse();
     const times = before > 0 && now > before ? now / before : null;
-    return `<section class="meet rest"><header><h1>${more ? 'コツの交換' : '作戦会議'}</h1><span class="time"><i data-clock></i>秒</span>${act('MORE', '＋30秒', 'sub')}${act('NEXT', more ? '2回目へ' : '次の配達へ')}</header>
-      <aside><h2>みんなで ${before === undefined ? '' : `${before} → `}${now}個${times ? `<small>${times < 1.05 ? `${now - before}個 伸びた` : `${Number(times.toFixed(1))}倍に伸びた`}</small>` : ''}</h2>${each()}
-        <p>${before === undefined ? '1人ずつの、送った数' : '白が1回目、黒が2回目'}</p></aside>
+    return `<section class="meet rest ${state.lines ? 'solo' : ''}"><header><h1>${more ? 'コツの交換' : '作戦会議'}</h1><span class="time"><i data-clock></i>秒</span>${act('MORE', '＋30秒', 'sub')}${act('NEXT', more ? '2回目へ' : '次の配達へ')}</header>
+      <aside><h2>みんなで ${before === undefined ? '' : `${before} → `}${now}個${times ? `<small>${times < 1.05 ? `${now - before}個 伸びた` : `${Number(times.toFixed(1))}倍に伸びた`}</small>` : ''}</h2>${state.lines ? solos() : each()}
+        <p>${before === undefined ? '1人ずつの、送った数' : state.lines ? '薄い線が1回目、黒い線が2回目' : '白が1回目、黒が2回目'}${act('LINES', state.lines ? 'グラフを隠す' : 'グラフを出す', 'link')}</p></aside>
       <div class="lines">${chart(state.chart, names())}</div>
       <div class="next">${more ? '<h2>次も、同じ棚でもう1回</h2><p>どうやって見つけた？　どこで止まった？<br>やり方を話して、みんなの数を増やそう。</p>' : '<h2>次からは、仲間の伝票が見えない</h2><p>使えるのは声だけ。形も、すべて新しくなる。</p>'}</div>
       ${more ? '' : roles()}</section>`;
@@ -179,6 +182,6 @@ export function startHost({ root, connect, url = null }) {
     const course = target.closest('[data-course]')?.dataset.course;
     if (course) return net.send('COURSE', { course });
     const action = target.closest('[data-act]')?.dataset.act;
-    if (action) net.send(action);
+    if (action) net.send(action, action === 'LINES' ? { on: !state.lines } : undefined);
   });
 }

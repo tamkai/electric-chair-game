@@ -139,6 +139,11 @@ ul, ol { list-style: none; padding: 0; }
 @container (min-aspect-ratio: 1/1) {
   .host .rest { grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr) minmax(0, 1.6fr); }
   .rest aside { grid-row: 2 / -1; }
+  .host .rest.solo { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
+  .host .rest.solo .next { padding: 0.6em 1em; }
+  .host .rest.solo .next h2 { font-size: 1.15em; }
+  .rest.solo .next p { font-size: 0.85em; }
+  .rest.solo .roles ul { font-size: 0.9em; }
   .meet.rest .roles { grid-column: 2; display: block; }
   .meet.rest .roles h2 { margin-bottom: 0.4em; }
   .meet.rest .roles h2 small, .meet.rest .roles h2 .btn { display: inline-block; margin-left: 0.7em; }
@@ -163,6 +168,18 @@ ul, ol { list-style: none; padding: 0; }
 .meet .chart li b { margin-left: 0.4em; font-family: var(--display); font-weight: 400; }
 .meet .chart figcaption { font-size: 0.65em; }
 .meet .chart .level small { font-size: 0.65em; }
+.solos { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 0.5em; min-height: 0; }
+.solos li { background: var(--paper); padding: 0.35em 0.6em 0.5em; display: grid; position: relative; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 0.3em; min-height: 0; }
+.solos span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.85em; }
+/* 線は左下から右上へ伸びるので、数は空いている左上に置く */
+.solos b { position: absolute; z-index: 1; left: 0.5em; top: 1.45em; font-family: var(--display); font-weight: 400; white-space: nowrap; }
+.host .solos b small { margin: 0 0.15em; font-size: 0.7em; }
+.solos .plot { height: 100%; }
+.meet .solos .plot > svg .now { stroke-width: 0.18em; }
+.meet .solos .plot > svg .before { stroke-width: 0.15em; }
+.rest aside .btn { flex: none; white-space: nowrap; padding: 0; }
+.rest aside > p { display: flex; justify-content: space-between; align-items: center; gap: 1em; font-size: 0.95em; line-height: 1.3; margin-block: -0.4em; }
+.rest.solo aside { grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; min-height: 0; gap: 0.6em; }
 .trends { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1em; min-height: 0; }
 .meet .plot > svg .now { stroke-width: 0.24em; }
 .meet .plot > svg .before { stroke-width: 0.16em; }
@@ -221,6 +238,10 @@ ul, ol { list-style: none; padding: 0; }
   .meet header h1 { white-space: nowrap; }
   .trends .bars { font-size: 0.85em; height: 10.6em; }
   .rest .each { font-size: 0.82em; }
+  .solos { grid-template-columns: repeat(var(--wide), minmax(0, 1fr)); grid-auto-rows: 6.2em; }
+  .solos li { grid-template-rows: auto auto minmax(0, 1fr); gap: 0.1em; }
+  .solos b { position: static; font-size: 0.9em; line-height: 1.3; }
+  .solos span { font-size: 0.8em; }
   .qr { width: 9em; }
   .host .rest { grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
   .host .rest .next { padding: 0.8em 1.3em; gap: 0.4em; }

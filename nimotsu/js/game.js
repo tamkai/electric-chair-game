@@ -32,6 +32,7 @@ export const newRoom = () => ({
   players: {},     // id -> { no, name }。no は画面に出してよい番号
   course: 'both', open: false, // open は、いまが見える回か
   orders: 1,       // 見える回で、1人が同時に出す注文の数（1か2）。2にしても、効くのは3〜5人のときだけ
+  lines: true,     // コツの交換で、1人ずつのグラフを出すか
   best: 0,         // 見える回だけで遊ぶときの、この部屋の最高
   round: 0, endsAt: 0, // 見える回は 0 以下（最後の見える回が 0）、見えない回は 1〜5
   pool: [],        // この回までに使っている形の番号
@@ -84,6 +85,10 @@ function lead(room, type, data, here) {
       if (room.phase !== 'LOBBY' || ![1, 2].includes(data.n)) return false;
       room.orders = data.n;
       return true;
+    case 'LINES':
+      if (room.phase !== 'MEET' || !room.open || typeof data.on !== 'boolean') return false;
+      room.lines = data.on;
+      return true;
     case 'TELLER': { // 伝え役と聞き役を入れ替える。伝え役は必ず1人残す
       const id = here.find((i) => room.players[i].no === data.no);
       if (!id || !['LOBBY', 'MEET'].includes(room.phase)) return false;
@@ -116,7 +121,7 @@ function lead(room, type, data, here) {
 }
 
 /** 次のゲームにも持ちこすもの。 */
-const keep = ({ quiet, course, orders, best, seq }) => ({ quiet, course, orders, best, seq });
+const keep = ({ quiet, course, orders, lines, best, seq }) => ({ quiet, course, orders, lines, best, seq });
 
 /** 伝票を配る人。伝え役が全員いなくなったときと、見える回は、全員に配る。 */
 function tellers(room, here) {
@@ -293,11 +298,11 @@ export const history = (room) => room.pool.map((shape) => {
 const tally = (room, log) => Object.values(room.players).map((p) => p.no).sort((a, b) => a - b)
   .map((no) => ({ no, gave: log.filter((l) => l.to === no).length, got: log.filter((l) => l.from === no).length }));
 
-/** その回の、チームの合計の動き [[始まってからの秒, 個数], …]。 */
-function curve(room, round) {
-  const at = (list, d) => list.filter((e) => e.round === round).map((e) => [e.when, d]);
+/** その回の、チームの合計の動き [[始まってからの秒, 個数], …]。no を渡すと、その人が送った数だけの動き（まちがいは個人では出さない）。 */
+function curve(room, round, no = null) {
+  const at = (list, d) => list.filter((e) => e.round === round && (no === null || e.to === no)).map((e) => [e.when, d]);
   let sum = 0;
-  return [...at(room.log, 1), ...at(room.slipups, -1)].sort((a, b) => a[0] - b[0])
+  return [...at(room.log, 1), ...(no === null ? at(room.slipups, -1) : [])].sort((a, b) => a[0] - b[0])
     .map(([when, d]) => [Math.max(0, Math.round((when - room.starts[round]) * 10) / 10), Math.max(0, sum += d)]);
 }
 
@@ -306,6 +311,9 @@ function chart(room) {
   const { round, open } = room, first = open ? room.course === 'open' || round === 1 - OPEN_ROUNDS : round === 1;
   return { length: open ? TIME.open : TIME.play, now: curve(room, round), before: first ? null : curve(room, round - 1) };
 }
+
+/** コツの交換で親機に出す、1人ずつの線（席の順）。くらべるのは、その人の1つ前の見える回だけ。 */
+const lines = (room) => race(room).map(({ no }) => ({ no, now: curve(room, room.round, no), before: room.round > 1 - OPEN_ROUNDS && room.course !== 'open' ? curve(room, room.round - 1, no) : null }));
 
 /** 見える回の、1人ずつの送った数（席の順）。棚のない途中参加の人は入れない。 */
 const race = (room) => tally(room, room.log.filter((l) => l.round === room.round))
@@ -349,6 +357,7 @@ export function viewFor(room, who, { here }) {
     // 見える回のあいだだけの、1人ずつの数。before は1つ前の見える回の数。声だけの回に入ったら出さない
     race: room.open && ['PLAY', 'MEET'].includes(phase) ? race(room).map((c) => ({ ...c, before: room.course === 'both' ? rounds[round + OPEN_ROUNDS - 2]?.gave[c.no] ?? null : null })) : null,
     chart: !me && ['PLAY', 'MEET'].includes(phase) ? chart(room) : null,
+    lines: !me && phase === 'MEET' && room.open && room.lines ? lines(room) : null,
     openLeft: openLeft(room),
     report: phase === 'REPORT' ? report(room) : null,
     me: me ? { no: me.no, name: me.name, shelf: room.shelves[who] ?? null, teller: !room.quiet.includes(who), slips: room.open ? [] : (room.slips[who] ?? []).map((s) => s.shape), age: room.slips[who]?.[0] ? t - room.slips[who][0].at : 0,

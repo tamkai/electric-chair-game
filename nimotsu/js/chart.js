@@ -31,6 +31,12 @@ export function chart(data, names, t = null, head = '') {
     </div><figcaption>${Array.from({ length: length / 30 + 1 }, (_, i) => `<span style="left:${(i * 3000) / length}%">${i ? `${i * 30}秒` : '0'}</span>`).join('')}</figcaption></figure>`;
 }
 
+/** 1人ずつの小さな線。高さは、その人の1回目と2回目のうち多いほうに合わせる（人どうしをくらべる図ではない）。 */
+export function spark({ now, before }, length) {
+  const top = Math.max(1, now.length, before?.length ?? 0), x = (t) => +((Math.min(t, length) / length) * 1000).toFixed(1), y = (v) => +(1000 - (v / top) * 1000).toFixed(1);
+  return `<div class="plot"><svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">${before ? `<path class="before" d="${steps(before, length, x, y)}"/>` : ''}<path class="now" d="${steps(now, length, x, y)}"/></svg></div>`;
+}
+
 const place = (x, y) => `left:${x / 10}%;top:${y / 10}%`;
 
 /** 届くのを待つ間も、線の先を右へ進める。 */
