@@ -80,7 +80,7 @@ export function startPlayer({ root, connect }) {
     const from = me.targets.findIndex((t) => t.no > me.no), around = from < 0 ? me.targets : [...me.targets.slice(from), ...me.targets.slice(0, from)];
     const n = around.length, side = n > 4 ? Math.floor((n + 1) / 4) : 0;
     const rows = side ? [around.slice(side, n - side), [...around.slice(0, side), ...around.slice(n - side)]] : [around];
-    return `<div class="targets ${picked !== null ? 'on' : ''}">${rows.map((row) => `<ul>${row.map((t) => `<li><button type="button" data-to="${t.no}" ${me.lock ? 'disabled' : ''}>${t.shapes.map((s) => shape(s)).join('')}<span>${nameOf(t.no)}</span></button></li>`).join('')}</ul>`).join('')}</div>`;
+    return `<div class="targets ${picked !== null ? 'on' : ''}">${rows.map((row) => `<ul>${row.map((t) => `<li><button type="button" data-to="${t.no}" ${me.lock ? 'disabled' : ''}>${t.shape === null ? '' : shape(t.shape)}<span>${nameOf(t.no)}</span></button></li>`).join('')}</ul>`).join('')}</div>`;
   }
 
   function play(me) {

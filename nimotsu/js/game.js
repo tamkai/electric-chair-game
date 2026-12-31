@@ -165,9 +165,6 @@ function deal(room, here) {
   room.shelves = Object.fromEntries(here.map((id, i) => [id, cards.slice(i * size, (i + 1) * size)]));
 }
 
-/** 見える回で、1人が同時に出す注文の数。3〜5人では、1つずつだと手の速い人ほど注文待ちになり、個人の成績が公平にならない。 */
-const openSlips = (n) => (n >= 3 && n <= 5 ? 2 : 1);
-
 /** 足りない伝票と、持ち主がいなくなった伝票を出し直す。総数は人数ぶんで、伝え役で分け合う（2枚目からは予告）。変えたら true。 */
 export function repair(room, here) {
   if (room.phase !== 'PLAY') return false;
@@ -176,7 +173,7 @@ export function repair(room, here) {
   let changed = false;
   telling.forEach((id, i) => {
     const slips = room.slips[id] ??= [];
-    const quota = room.open ? openSlips(playing.length) : Math.min(MAX_SLIPS, Math.floor(playing.length / telling.length) + (i < playing.length % telling.length ? 1 : 0));
+    const quota = Math.min(MAX_SLIPS, Math.floor(playing.length / telling.length) + (i < playing.length % telling.length ? 1 : 0));
     for (let k = 0; k < Math.max(quota, slips.length); k++) if (!slips[k] || !alive(slips[k])) changed = issue(room, id, k, playing) || changed;
   });
   return changed;
@@ -208,21 +205,18 @@ function spread(room, id, list, taken, here) {
       shelf: room.shelves[o],
       again: log.findLast((l) => l.to === no)?.from === me || log.findLast((l) => l.from === me)?.to === no,
       load: room.shelves[o].filter((s) => taken.includes(s)).length,
-      mine: room.shelves[o].filter((s) => room.slips[id].some((x) => x?.shape === s)).length, // 自分の注文が、もう並んでいる
       met: log.filter((l) => l.from === me && l.to === no).length,
     };
   });
-  // 注文を2つずつ出す人数なら、棚が空く人だけを先に助ける。1つでも残っていれば待たないので、相手を散らすほうを優先できる
-  const idle = (o) => openSlips(here.length) > 1 && !o.load;
-  const order = (a, b) => idle(b) - idle(a) || a.mine - b.mine || a.again - b.again || a.load - b.load || a.met - b.met;
+  const order = (a, b) => a.again - b.again || a.load - b.load || a.met - b.met;
   const [best] = [...owners].sort(order);
   return list.filter((s) => owners.some((o) => o.shelf.includes(s) && !order(o, best)));
 }
 
 /** 先頭の伝票を片づけ、予告の1枚目を前に出し、後ろに1枚足す。 */
-function forward(room, id, here, k = 0) {
-  room.past[id] = room.slips[id].splice(k, 1)[0].shape;
-  if (room.slips[id][0] && !room.open) room.slips[id][0].at = now();
+function forward(room, id, here) {
+  room.past[id] = room.slips[id].shift().shape;
+  if (room.slips[id][0]) room.slips[id][0].at = now();
   repair(room, here);
 }
 
@@ -231,13 +225,12 @@ function tap(room, who, { shape, to }, here) {
   if (!room.shelves[who]?.includes(shape) || now() < (room.locks[who] ?? 0)) return false;
   const from = Object.keys(room.slips).find((id) => id !== who && room.players[id]?.no === to), no = room.players[who].no;
   if (!from) return false;
-  const k = room.open ? Math.max(0, room.slips[from].findIndex((s) => s.shape === shape)) : 0; // 見える回は、見えている注文のどれでもよい
-  const slip = room.slips[from][k], later = room.slips[from].slice(1);
+  const [slip, ...later] = room.slips[from];
   if (slip?.shape === shape) {
     room.sent++;
     room.log.push({ shape, sec: now() - slip.at, round: room.round, when: now(), from: to, to: no });
     room.last = { seq: ++room.seq, type: 'sent', shape, from: to, to: no };
-    forward(room, from, here, k);
+    forward(room, from, here);
     return true;
   }
   const last = room.log.findLast((l) => l.shape === shape && l.from === to);
@@ -318,6 +311,6 @@ export function viewFor(room, who, { here }) {
     openLeft: openLeft(room),
     report: phase === 'REPORT' ? report(room) : null,
     me: me ? { no: me.no, name: me.name, shelf: room.shelves[who] ?? null, teller: !room.quiet.includes(who), slips: room.open ? [] : (room.slips[who] ?? []).map((s) => s.shape), age: room.slips[who]?.[0] ? t - room.slips[who][0].at : 0,
-      targets: here.filter((id) => id !== who && room.slips[id]?.length).map((id) => ({ no: players[id].no, shapes: room.open ? room.slips[id].map((s) => s.shape) : [] })).sort((a, b) => a.no - b.no), lock: Math.max(0, (room.locks[who] ?? 0) - t) } : null,
+      targets: here.filter((id) => id !== who && room.slips[id]?.length).map((id) => ({ no: players[id].no, shape: room.open ? room.slips[id][0].shape : null })).sort((a, b) => a.no - b.no), lock: Math.max(0, (room.locks[who] ?? 0) - t) } : null,
   };
 }

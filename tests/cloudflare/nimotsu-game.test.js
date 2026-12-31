@@ -208,8 +208,7 @@ test('見える回は、全員に仲間の伝票が見える。そのあと、�
     t.act('HOST', 'START'); t.next(TIME.first);
     assert.deepEqual([room.open, room.round], [true, 1 - OPEN_ROUNDS]);
     const view = viewFor(room, 'P-1', { here: t.here });
-    assert.deepEqual(view.me.targets, t.here.slice(1).map((id) => ({ no: room.players[id].no, shapes: room.slips[id].map((s) => s.shape) })));
-    assert.ok(view.me.targets.every((x) => x.shapes.length === (n === 4 ? 2 : 1)));
+    assert.deepEqual(view.me.targets, t.here.slice(1).map((id) => ({ no: room.players[id].no, shape: room.slips[id][0].shape })));
     for (let i = 0; i < 20; i++) assert.ok(t.deliver(`P-${1 + (i % n)}`));
     const { pool, shelves } = room, race = () => viewFor(room, 'HOST', { here: t.here }).race;
     t.next(TIME.open);
@@ -231,7 +230,7 @@ test('見える回は、全員に仲間の伝票が見える。そのあと、�
       t.next(TIME.meet); t.next(k === 1 ? TIME.first : TIME.ready);
       assert.deepEqual([room.phase, room.open, room.round], ['PLAY', false, k]);
       assert.equal(race(), null); // 声だけの回では、途中で個人の成績を出さない
-      assert.ok(viewFor(room, 'P-2', { here: t.here }).me.targets.every((x) => !x.shapes.length));
+      assert.ok(viewFor(room, 'P-2', { here: t.here }).me.targets.every((x) => x.shape === null));
       assert.ok(room.pool.every((s) => !pool.includes(s)));
       for (let i = 0; i < k * 2; i++) t.deliver('P-2');
       t.next(TIME.play);
@@ -271,14 +270,6 @@ test('見える回でも、同じ相手からの依頼ばかりが続かない',
       from.slice(1).forEach((f, i) => { all++; same += f === from[i]; });
       assert.ok(new Set(from).size >= n - 2, `${n}人の${no}番に頼んだのは${new Set(from).size}人`);
     }
-    assert.ok(same / all < (n === 4 ? 0.45 : 0.15), `${n}人で続いた割合 ${same / all}`);
+    assert.ok(same / all < 0.15, `${n}人で続いた割合 ${same / all}`);
   }
-});
-
-test('見える回は、1人が2つ注文していても、どちらからでも送れる', () => {
-  const t = table(4, 'open'), { room } = t;
-  t.act('HOST', 'START'); t.next(TIME.first);
-  const [first, second] = room.slips['P-1'].map((s) => s.shape);
-  assert.ok(t.act(t.owner(second), 'TAP', { shape: second, to: 1 }));
-  assert.deepEqual([room.sent, room.missed, room.slips['P-1'].length, room.slips['P-1'][0].shape], [1, 0, 2, first]);
 });
