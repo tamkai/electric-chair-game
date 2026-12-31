@@ -27,7 +27,7 @@ test('親機とスマホ3台で始め、相手の棚から届く。抜けた人�
   await host.until((s) => s.course === 'blind');
   host.send('START');
   await host.until((s) => s.phase === 'READY');
-  await sleep(TIME.first * 1000 + 100);
+  await sleep(TIME.dark * 1000 + 100);
   phones[0].send('TICK');
   for (const p of phones) await p.until((s) => s.phase === 'PLAY' && s.me.slips.length);
   const slip = phones[0].state.me.slips[0];

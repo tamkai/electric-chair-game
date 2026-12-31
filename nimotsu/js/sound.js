@@ -23,6 +23,7 @@ export const sounds = {
   count() { tone(660, { length: 0.12 }); },
   start() { notes([523, 784, 1047], 0.09, { length: 0.35 }); },
   sent() { notes([784, 1175], 0.07, { length: 0.22 }); },
+  dark() { tone(190, { length: 1.1, to: 38, type: 'sawtooth', gain: 0.14 }); tone(1500, { length: 0.06, gain: 0.1 }); },
   miss() { notes([220, 165], 0.13, { length: 0.25, type: 'sawtooth', gain: 0.12 }); },
   tick() { tone(1200, { length: 0.05, gain: 0.12 }); },
   stop() { notes([880, 660, 440], 0.16, { length: 0.4 }); },

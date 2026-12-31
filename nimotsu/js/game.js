@@ -5,7 +5,7 @@
  * 送るときは、形と一緒に「だれの荷物か」も選ぶ。声を聞かずに押しても、まず当たらないようにするため。
  * 伝票は全員に配るのが初めの形。チームで話して、伝え役だけに集めることもできる。
  * その前に、仲間の伝票が全部見えていて、各自がひとりでさばく「見える回」を2回おける。間でコツを教え合い、1人ずつの数の変化を見る。
- * 90秒の配達と60秒の作戦会議を5回。形は最後まで同じなので、チームの呼び名が育つほど速くなる。
+ * 90秒の配達を5回、あいだに作戦会議。話し合いは時間では終わらず、親機の「次へ」で進める（進行役が長さを決められるように）。形は最後まで同じなので、チームの呼び名が育つほど速くなる。
  */
 import { SHAPES } from './shapes.js';
 
@@ -13,8 +13,8 @@ export const MIN_PLAYERS = 2, MAX_PLAYERS = 9, MAX_NAME = 10;
 export const ROUNDS = 5;        // 見えない回の数
 export const OPEN_ROUNDS = 2;   // その前におく、見える回の数。「見える回だけ」で遊ぶときは1回
 export const COURSES = ['both', 'blind', 'open']; // 見える回から見えない回へ / 見えない回だけ / 見える回だけ
-/** 秒。open は見える回、play は声だけの回の長さ。rest は見える回どうしの間で、コツを教え合う時間。変えると、画面の説明と換算もついてくる。 */
-export const TIME = { ready: 4, first: 9, open: 60, play: 90, rest: 60, meet: 60, more: 30 };
+/** 秒。open は見える回、play は声だけの回の長さ。dark は明かりが落ちて夜の配達に入るときの間。変えると、画面の説明と換算もついてくる。 */
+export const TIME = { ready: 4, first: 9, dark: 12, open: 60, play: 90 };
 export const LOCK = 2;          // まちがえたあと、棚が使えない秒数
 export const SKIP_AFTER = 25;   // これだけ伝わらなければ、後まわしにできる
 export const MAX_SLIPS = 4;     // 1人の手元の伝票の上限（いま伝える1枚と、次の予告）
@@ -34,7 +34,8 @@ export const newRoom = () => ({
   orders: 1,       // 見える回で、1人が同時に出す注文の数（1か2）。2にしても、効くのは3〜5人のときだけ
   lines: true,     // コツの交換で、1人ずつのグラフを出すか
   best: 0,         // 見える回だけで遊ぶときの、この部屋の最高
-  round: 0, endsAt: 0, // 見える回は 0 以下（最後の見える回が 0）、見えない回は 1〜5
+  metAt: 0,        // 話し合いを始めた時刻
+  round: 0, endsAt: 0, // 話し合いの間は 0（時間では進まない）。 見える回は 0 以下（最後の見える回が 0）、見えない回は 1〜5
   pool: [],        // この回までに使っている形の番号
   shown: [],       // 見える回で使った形。見えない回には出さない
   shelves: {},     // id -> 棚に並ぶ形
@@ -108,10 +109,6 @@ function lead(room, type, data, here) {
       return begin(room, here);
     }
     case 'NEXT': return room.phase === 'MEET' && enough(here) && begin(room, here);
-    case 'MORE':
-      if (room.phase !== 'MEET') return false;
-      room.endsAt = Math.max(room.endsAt, now()) + TIME.more;
-      return true;
     case 'RESET':
       if (room.phase === 'LOBBY') return false;
       Object.assign(room, newRoom(), { players: room.players, ...keep(room) });
@@ -134,20 +131,19 @@ const enough = (here) => here.length >= MIN_PLAYERS && here.length <= MAX_PLAYER
 
 /** 時間が来ていたら次へ。どの画面からの TICK でも、サーバーの時計で確かめる。 */
 function advance(room, here) {
-  if (!['READY', 'PLAY', 'MEET'].includes(room.phase) || now() < room.endsAt) return false;
+  if (!['READY', 'PLAY'].includes(room.phase) || now() < room.endsAt) return false;
   if (room.phase === 'READY') {
     Object.assign(room, { phase: 'PLAY', endsAt: now() + (room.open ? TIME.open : TIME.play) });
     room.starts[room.round] = now();
     return repair(room, here), true;
   }
-  if (room.phase === 'MEET') return enough(here) && begin(room, here);
   const done = room.log.filter((l) => l.round === room.round);
   const playing = here.filter((id) => room.shelves[id]), telling = tellers(room, playing).length;
   room.rounds.push({ sent: room.sent, missed: room.missed, score: score(room), sec: average(done), tellers: telling < playing.length ? telling : null, open: room.open, pace: score(room) * (room.open ? TIME.play / TIME.open : 1),
     gave: room.open ? Object.fromEntries(race(room).map((c) => [c.no, c.gave])) : null });
   if (room.open) room.best = Math.max(room.best, score(room));
   const over = room.open ? room.course === 'open' : room.round >= ROUNDS;
-  Object.assign(room, { phase: over ? 'REPORT' : 'MEET', endsAt: over ? 0 : now() + (openLeft(room) ? TIME.rest : TIME.meet), slips: {}, last: null });
+  Object.assign(room, { phase: over ? 'REPORT' : 'MEET', endsAt: 0, metAt: now(), slips: {}, last: null });
   return true;
 }
 
@@ -160,7 +156,7 @@ function begin(room, here) {
   room.open = open;
   deal(room, here);
   room.round = open ? 1 - left : Math.max(0, room.round) + 1;
-  Object.assign(room, { phase: 'READY', endsAt: now() + (!room.rounds.length || room.round === 1 ? TIME.first : TIME.ready), slips: {}, locks: {}, sent: 0, missed: 0, last: null });
+  Object.assign(room, { phase: 'READY', endsAt: now() + (room.round === 1 ? TIME.dark : !room.rounds.length ? TIME.first : TIME.ready), slips: {}, locks: {}, sent: 0, missed: 0, last: null });
   return true;
 }
 
@@ -358,6 +354,7 @@ export function viewFor(room, who, { here }) {
     race: room.open && ['PLAY', 'MEET'].includes(phase) ? race(room).map((c) => ({ ...c, before: room.course === 'both' ? rounds[round + OPEN_ROUNDS - 2]?.gave[c.no] ?? null : null })) : null,
     chart: !me && ['PLAY', 'MEET'].includes(phase) ? chart(room) : null,
     lines: !me && phase === 'MEET' && room.open && room.lines ? lines(room) : null,
+    talked: phase === 'MEET' ? Math.max(0, t - room.metAt) : null,
     openLeft: openLeft(room),
     report: phase === 'REPORT' ? report(room) : null,
     me: me ? { no: me.no, name: me.name, shelf: room.shelves[who] ?? null, teller: !room.quiet.includes(who), slips: room.open ? [] : (room.slips[who] ?? []).map((s) => s.shape), age: room.slips[who]?.[0] ? t - room.slips[who][0].at : 0,

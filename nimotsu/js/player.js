@@ -4,6 +4,7 @@ import { esc, render, renderForm } from '../static/framework/kit/ui.js';
 import { Clock } from './clock.js';
 import { LOCK, MAX_NAME, MAX_PLAYERS, SKIP_AFTER } from './game.js';
 import { Flick } from './flick.js';
+import { Mood, scene } from './scene.js';
 import { shape } from './shapes.js';
 
 export function startPlayer({ root, connect }) {
@@ -14,6 +15,7 @@ export function startPlayer({ root, connect }) {
   let picked = null; // 押して選んだ形
   const arrived = new Map(); // 注文の枠が2つのとき、届いたばかりの枠。「番号:枠」-> 届いた形
   const flick = new Flick(panel);
+  const mood = new Mood(root, () => draw(), () => vibrate([30, 60, 200]));
 
   const net = connect({
     onState(next) {
@@ -30,6 +32,7 @@ export function startPlayer({ root, connect }) {
       clearTimeout(lockTimer);
       if (me?.lock) lockTimer = setTimeout(() => { state.me.lock = 0; draw(); }, me.lock * 1000);
       if (me?.lock || state.phase !== 'PLAY') { flick.stop(); picked = null; }
+      mood.set(state);
       draw();
       clock.set(state.left);
     },
@@ -76,9 +79,10 @@ export function startPlayer({ root, connect }) {
     if (phase === 'LOBBY') return editing ? form('決定') : say(`${esc(me.name)}、参加完了！`, '全員そろったら、大きい画面で始めます。', '<button type="button" class="btn btn-link" data-act="edit">名前を変える</button>');
     if (phase === 'REPORT') return say('おつかれさま！', '大きい画面で、みんなの伸びを見てみましょう。');
     if (!me.shelf) return say('次の配達から参加できます', '少し待っていてください。');
-    if (phase === 'READY') return say('<b class="big" data-clock></b>', state.open ? '仲間がほしい形が見える。<br>棚にあったら、その人へはじく。' : me.teller ? '画面は見せない。声で伝える。' : 'あなたは聞くだけ。伝票はありません。');
+    if (phase === 'READY' && mood.falling) return `${scene()}${say('日が暮れてきた')}`;
+    if (phase === 'READY') return scene() + say('<b class="big" data-clock></b>', state.open ? '仲間がほしい形が見える。<br>棚にあったら、その人へはじく。' : me.teller ? '停電で、仲間の伝票は見えない。<br>画面は見せず、声で伝える。' : 'あなたは聞くだけ。伝票はありません。');
     if (phase === 'MEET' && state.open && state.openLeft) return `<div class="mine"><h1>${mine(me).gave}個 送った</h1><p>やり方を、みんなで教え合おう。<br>次も、この棚です。</p>${shelf(me, false)}</div>`;
-    if (phase === 'MEET' && state.open) return say(mine(me).before === null ? `${mine(me).gave}個 送った` : `${mine(me).before} → ${mine(me).gave}個`, `次からは、仲間の伝票が見えない。<br>使えるのは声だけ。`, `<p class="role">次は<b>${me.teller ? '伝票あり' : '聞くだけ'}</b></p>`);
+    if (phase === 'MEET' && state.open) return say(mine(me).before === null ? `${mine(me).gave}個 送った` : `${mine(me).before} → ${mine(me).gave}個`, '次は、夜の配達。<br>使えるのは声だけ。', `<p class="role">次は<b>${me.teller ? '伝票あり' : '聞くだけ'}</b></p>`);
     if (phase === 'MEET') return `<div class="mine"><h1>作戦会議</h1><p>あなたの棚。次もこの形が並びます。</p><p class="role">次は<b>${me.teller ? '伝票あり' : '聞くだけ'}</b></p>${shelf(me, false)}</div>`;
     return say('次の配達から参加できます', '少し待っていてください。');
   }

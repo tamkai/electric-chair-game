@@ -4,6 +4,7 @@ import { esc, render } from '../static/framework/kit/ui.js';
 import { advance, chart, spark, valueAt } from './chart.js';
 import { Clock } from './clock.js';
 import { COURSES, MAX_PLAYERS, MIN_PLAYERS, OPEN_ROUNDS, ROUNDS, TIME } from './game.js';
+import { Mood, mark, scene } from './scene.js';
 import { shape } from './shapes.js';
 import { sounds } from './sound.js';
 
@@ -12,7 +13,7 @@ const sec = (s) => `${Math.max(1, Math.round(s))}秒`;
 export function startHost({ root, connect, url = null }) {
   root.innerHTML = '<div class="view"></div>';
   const [view] = root.children;
-  let state = null, key = '', seen = 0, popped = null, popTimer = null, second = null;
+  let state = null, key = '', seen = 0, popped = null, popTimer = null, second = null, metAt = 0;
 
   const net = connect({
     onState(next) {
@@ -27,10 +28,15 @@ export function startHost({ root, connect, url = null }) {
       if (state.last && state.last.seq !== seen && !first && state.last.type !== 'early') pop(state.last);
       seen = state.last?.seq ?? seen;
       root.dataset.phase = state.phase;
+      if (state.phase !== 'PLAY') root.removeAttribute('data-hurry');
+      if (state.talked !== null) metAt = performance.now() - state.talked * 1000;
+      mood.set(state);
       draw();
       clock.set(state.left);
     },
   });
+
+  const mood = new Mood(root, () => draw(), sounds.dark);
 
   const clock = new Clock((left) => {
     const el = view.querySelector('[data-clock]');
@@ -42,6 +48,13 @@ export function startHost({ root, connect, url = null }) {
     if (state?.phase === 'READY' && left <= 3 && left > 0) sounds.count();
     if (state?.phase === 'PLAY' && left <= 10 && left > 0) sounds.tick();
   }, () => net.send('TICK'));
+
+  /** 話し合いを始めてからの時間。進行役の目安で、過ぎても何も起きない。 */
+  function talk() {
+    const el = view.querySelector('[data-talk]'), s = Math.floor((performance.now() - metAt) / 1000);
+    if (el) el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+  setInterval(talk, 500);
 
   const elapsed = () => state.chart.length - (clock.left ?? 0);
   function grow() {
@@ -64,7 +77,8 @@ export function startHost({ root, connect, url = null }) {
   /** 見える回のうち、いちばんよかった回。声だけの回とは、これとくらべる。 */
   const seenBest = () => state.rounds.filter((r) => r.open).sort((a, b) => b.score - a.score)[0];
   const nth = () => state.round + OPEN_ROUNDS;
-  const title = () => (state.open ? `見える回${state.course === 'both' ? ` ${nth()}回目` : ''}` : `${state.round}回目`);
+  const title = () => (state.open ? `昼の配達${state.course === 'both' ? ` ${nth()}回目` : ''}` : `夜の配達 ${state.round}回目`);
+  const heading = (title, next) => `<header><h1>${title}</h1><span class="talk">話し始めて <b data-talk></b></span>${state.players.filter((p) => p.online).length < MIN_PLAYERS ? act('NEXT', '2人から進めます', 'main', 'disabled') : act('NEXT', next)}</header>`;
 
   /** 伝票を配る人を、チームで決めるところ。押すと入れ替わる。 */
   function roles() {
@@ -77,21 +91,27 @@ export function startHost({ root, connect, url = null }) {
   const same = TIME.open === TIME.play, pace = (r) => Math.round(r.pace);
   const style = (r) => (r.open ? (same ? '各自' : `${TIME.play}秒なら`) : r.tellers ? `伝え役${r.tellers}` : '全員');
 
-  function draw() { render(view, { LOBBY: lobby, READY: ready, PLAY: play, MEET: meet, REPORT: ending }[state.phase]()); }
+  function draw() { render(view, { LOBBY: lobby, READY: ready, PLAY: play, MEET: meet, REPORT: ending }[state.phase]()); talk(); }
 
   function lobby() {
     const n = state.players.length, missing = MIN_PLAYERS - n;
     return `<section class="lobby"><div class="intro"><h1>なまえのない荷物</h1>
-        ${state.course === 'open' ? `<ol><li>仲間がほしい形が<b>見える</b></li><li>棚にあったら、<b>その人へ送る</b></li></ol>
-        <p>${TIME.open}秒で、全員で何個送れるか。</p>` : `<ol><li>伝票の形は、<b>だれかの棚</b>にある</li><li>どんな形か、<b>声で伝える</b></li><li>棚にあったら、<b>頼んだ人へ送る</b></li></ol>
-        <p>${state.course === 'both' ? `はじめの${OPEN_ROUNDS}回は、伝票が見える${TIME.open}秒。コツを教え合う。<br>そのあと、声だけの` : ''}${TIME.play}秒の配達を${ROUNDS}回。あいだに1分の作戦会議。<br><b>スマホの画面を見せるのだけは禁止。</b>ほかは何をしてもいい。</p>`}</div>
+        <ul class="modes">${state.course === 'blind' ? '' : `<li data-mode="day">${scene('60 190 480 170')}<h2>${mark(false)}昼の配達<small>${TIME.open}秒${state.course === 'both' ? ` × ${OPEN_ROUNDS}回` : ''}</small></h2><p>仲間がほしい形が<b>見える</b>。棚にあったら、その人へ送る。</p></li>`}
+          ${state.course === 'open' ? '' : `<li data-mode="night">${scene('680 190 480 170')}<h2>${mark(true)}夜の配達<small>${TIME.play}秒 × ${ROUNDS}回</small></h2><p>停電で見えない。<b>声で</b>伝えて、持っている人に送ってもらう。</p></li>`}</ul>
+        <p>${state.course === 'open' ? '全員で何個送れるか。' : '<b>スマホの画面を見せるのだけは禁止。</b>ほかは何をしてもいい。'}</p></div>
       <div class="join">${url ? `<div class="qr" role="img" aria-label="参加用のQRコード">${qrSvg(url)}</div><p>スマホで読み取って参加</p><small>${esc(url.replace(/^https?:\/\//, ''))}</small>` : ''}</div>
       ${n > 1 && state.course !== 'open' ? roles() : n > 1 ? `<div class="roles"><h2>${n}人が参加中</h2>${seat()}<ul class="names">${state.players.map((p) => `<li>${esc(p.name)}</li>`).join('')}</ul></div>` : `<p class="crew">${n ? esc(state.players[0].name) : `${MIN_PLAYERS}〜${MAX_PLAYERS}人で遊べます`}</p>`}
-      <div class="go"><div class="course" role="group" aria-label="遊び方">${COURSES.map((c) => `<button type="button" data-course="${c}" aria-pressed="${state.course === c}">${{ both: '見える回から', blind: '声だけ', open: '見える回だけ' }[c]}</button>`).join('')}</div>
+      <div class="go"><div class="course" role="group" aria-label="遊び方">${COURSES.map((c) => `<button type="button" data-course="${c}" aria-pressed="${state.course === c}">${{ both: '昼から夜へ', blind: '夜だけ', open: '昼だけ' }[c]}</button>`).join('')}</div>
         ${act('START', missing > 0 ? `あと${missing}人` : `${n}人で始める`, 'main', missing > 0 ? 'disabled' : '')}</div></section>`;
   }
 
-  const ready = () => `<section class="ready"><p>${state.open ? title() : `${state.round}回目の配達`}</p><strong data-clock></strong><p>${state.open ? (state.rounds.length ? '棚の形は、さっきと同じ。' : 'スマホに、仲間がほしい形が見える。棚にあったら、その人へはじく。') : state.round === 1 ? `${state.rounds.length ? 'もう見えない。<br>' : ''}スマホの上の形を、声で伝える。棚の形を頼まれたら、その人へ。` : `前回は ${state.rounds.at(-1).score}個`}</p></section>`;
+  function ready() {
+    const { open, round, rounds } = state, dark = !open && round === 1;
+    const head = mood.falling ? '日が暮れてきた' : dark ? '停電だ！' : `${mark(!open)}${title()}`;
+    const note = mood.falling ? '' : open ? (rounds.length ? '棚の形は、さっきと同じ。' : 'スマホに、仲間がほしい形が見える。<br>棚にあったら、その人へはじく。')
+      : dark ? 'ここからは夜の配達。使えるのは声だけ。<br>スマホの上の形を声で伝え、棚の形を頼まれたら、その人へ。' : `前回は ${rounds.at(-1).score}個`;
+    return `<section class="ready">${scene()}<h1>${head}</h1><strong ${mood.falling ? '' : 'data-clock'}></strong><p>${note}</p></section>`;
+  }
 
   /** グラフの名札。[今回, 前回]。 */
   const names = () => { const k = state.open ? nth() : state.round; return [`${k}回目`, `${k - 1}回目`]; };
@@ -99,13 +119,13 @@ export function startHost({ root, connect, url = null }) {
   function play() {
     const { before } = state.chart, seen = seenBest(), t = elapsed();
     const note = before ? `${names()[1]}のいまごろは <b data-before>${valueAt(before, t)}</b>個`
-      : state.open ? (state.course === 'open' && state.best ? `この部屋の最高は ${state.best}個` : 'みんなで') : seen ? `見える回は ${same ? '' : `${TIME.play}秒なら `}${pace(seen)}個` : 'みんなで';
+      : state.open ? (state.course === 'open' && state.best ? `この部屋の最高は ${state.best}個` : 'みんなで') : seen ? `昼は ${same ? '' : `${TIME.play}秒なら `}${pace(seen)}個` : 'みんなで';
     const head = popped?.type === 'sent' ? `<span class="parcel">${shape(popped.shape)}</span>` : popped ? '<span class="wrong">ちがう荷物　1個減る</span>' : '';
-    return `<section class="play"><header><b>${title()}</b><div class="tally"><strong>${state.score}</strong><span>個</span><p>${note}</p></div><span class="time"><i data-clock></i>秒</span></header>
+    return `<section class="play"><header><b>${mark(!state.open)}<span>${title()}</span></b><div class="tally"><strong>${state.score}</strong><span>個</span><p>${note}</p></div><span class="time"><i data-clock></i>秒</span></header>
       ${chart(state.chart, names(), t, head)}</section>`;
   }
 
-  /** 見える回の、1人ずつの数。席の順のままで、順位も強調も付けない。棒は人どうしではなく、その人の1回目と2回目をくらべる長さにする。 */
+  /** 昼の配達の、1人ずつの数。席の順のままで、順位も強調も付けない。棒は人どうしではなく、その人の1回目と2回目をくらべる長さにする。 */
   /** 1人ずつの小さなグラフ。席の順。 */
   const solos = () => `<ul class="solos" style="--cols:${state.race.length <= 2 ? 1 : state.race.length <= 4 ? 2 : 3};--wide:${state.race.length <= 4 ? state.race.length : Math.ceil(state.race.length / 2)}">${state.race.map(({ no, gave, before }, i) => `<li><span>${name(no)}</span><b>${before === null ? gave : `${before}<small>→</small>${gave}`}</b>${spark(state.lines[i], state.chart.length)}</li>`).join('')}</ul>`;
 
@@ -120,7 +140,7 @@ export function startHost({ root, connect, url = null }) {
     if (seen) list.unshift(seen);
     const max = Math.max(1, ...state.rounds.map((r) => r.pace));
     return `<ol class="bars${seen ? ' six' : ''}" style="--n:${list.length}">${list.map((r, i) => {
-      return `<li class="${r?.open ? 'seen' : r === state.rounds.at(-1) ? 'now' : ''}"><div><b>${r ? pace(r) : ''}</b><i style="--h:${r ? r.pace / max : 0}"></i></div><span>${r?.open ? '見える' : seen ? `${i}回` : `${i + 1}回目`}<small>${r ? style(r) : ''}</small></span></li>`;
+      return `<li class="${r?.open ? 'seen' : r === state.rounds.at(-1) ? 'now' : ''}"><div><b>${r ? pace(r) : ''}</b><i style="--h:${r ? r.pace / max : 0}"></i></div><span>${r?.open ? '昼' : seen ? `${i}回` : `${i + 1}回目`}<small>${r ? style(r) : ''}</small></span></li>`;
     }).join('')}</ol>`;
   }
 
@@ -128,11 +148,11 @@ export function startHost({ root, connect, url = null }) {
   function rest() {
     const more = state.openLeft > 0, [now, before] = state.rounds.filter((r) => r.open).map((r) => r.score).reverse();
     const times = before > 0 && now > before ? now / before : null;
-    return `<section class="meet rest ${state.lines ? 'solo' : ''}"><header><h1>${more ? 'コツの交換' : '作戦会議'}</h1><span class="time"><i data-clock></i>秒</span>${act('MORE', '＋30秒', 'sub')}${act('NEXT', more ? '2回目へ' : '次の配達へ')}</header>
+    return `<section class="meet rest ${state.lines ? 'solo' : ''}">${heading(more ? 'コツの交換' : '作戦会議', more ? '昼の2回目へ' : '夜の配達へ')}
       <aside><h2>みんなで ${before === undefined ? '' : `${before} → `}${now}個${times ? `<small>${times < 1.05 ? `${now - before}個 伸びた` : `${Number(times.toFixed(1))}倍に伸びた`}</small>` : ''}</h2>${state.lines ? solos() : each()}
         <p>${before === undefined ? '1人ずつの、送った数' : state.lines ? '薄い線が1回目、黒い線が2回目' : '白が1回目、黒が2回目'}${act('LINES', state.lines ? 'グラフを隠す' : 'グラフを出す', 'link')}</p></aside>
       <div class="lines">${chart(state.chart, names())}</div>
-      <div class="next">${more ? '<h2>次も、同じ棚でもう1回</h2><p>どうやって見つけた？　どこで止まった？<br>やり方を話して、みんなの数を増やそう。</p>' : '<h2>次からは、仲間の伝票が見えない</h2><p>使えるのは声だけ。形も、すべて新しくなる。</p>'}</div>
+      <div class="next">${more ? '<h2>次も、同じ棚でもう1回</h2><p>どうやって見つけた？　どこで止まった？<br>やり方を話して、みんなの数を増やそう。</p>' : '<h2>次は、夜の配達</h2><p>停電で、仲間の伝票が見えなくなる。<br>使えるのは声だけ。形も、すべて新しくなる。</p>'}</div>
       ${more ? '' : roles()}</section>`;
   }
 
@@ -140,7 +160,7 @@ export function startHost({ root, connect, url = null }) {
     if (state.open) return rest();
     const r = state.rounds.at(-1), prev = blind().at(-2), diff = prev ? r.score - prev.score : 0;
     const known = state.shapes?.filter((s) => s.count).length;
-    return `<section class="meet"><header><h1>作戦会議</h1><span class="time"><i data-clock></i>秒</span>${act('MORE', '＋30秒', 'sub')}${act('NEXT', '次の配達へ')}</header>
+    return `<section class="meet">${heading('作戦会議', `${state.round + 1}回目へ`)}
       <aside><h2>${r.score}個 届いた${diff > 0 ? `<small>前回より ${diff}個多い</small>` : ''}</h2><div class="trends">${bars()}${chart(state.chart, names())}</div>
         <p>${r.sec === null ? '' : `1個 平均${sec(r.sec)}`}${r.missed ? `　まちがい ${r.missed}回` : ''}</p></aside>
       <div class="known"><h2>これまでに届いた形 <small>${known}／${state.shapes.length}</small></h2>
@@ -157,7 +177,7 @@ export function startHost({ root, connect, url = null }) {
     const names = nos.map((no) => { const [cx, y] = at(no), w = 14 + [...(state.players.find((p) => p.no === no)?.name ?? '')].length * 17, x = Math.min(300 - w / 2, Math.max(w / 2, cx)); return `<rect x="${x - w / 2}" y="${y - 17}" width="${w}" height="34" rx="4"/><text x="${x}" y="${y + 6}">${name(no)}</text>`; });
     return `<div class="web"><h2>送った数と、もらった数</h2><svg viewBox="0 0 300 264" role="img" aria-label="だれとだれの間で荷物が届いたか">${lines.join('')}${names.join('')}</svg>
       <table><thead><tr><th></th><th scope="col">送った</th><th scope="col">もらった</th></tr></thead><tbody>${crew.map((c) => `<tr><th scope="row">${name(c.no)}</th><td>${c.gave}</td><td>${c.got}</td></tr>`).join('')}</tbody></table>
-      <p>${blind().length ? `声だけの${blind().length}回の合計。` : ''}線が太いほど、たくさん届いた</p></div>`;
+      <p>${blind().length ? `夜の配達${blind().length}回の合計。` : ''}線が太いほど、たくさん届いた</p></div>`;
   }
 
   function ending() {
@@ -168,7 +188,7 @@ export function startHost({ root, connect, url = null }) {
     }
     const first = blind()[0].score, last = blind().at(-1).score;
     return `<section class="ending"><header><h1>${times ? `<b>${Number(times.toFixed(1))}倍</b>に伸びた` : `最高記録 <b>${best()}個</b>`}</h1>${jump ? `<p class="ask">${jump.to}回目で <b>＋${jump.gain}個</b>。<br>その前の会議で、何を変えた？</p>` : ''}
-        <p>1回目 ${first}個、${ROUNDS}回目 ${last}個${back === null ? '' : `。最高の回は、見える回のペースの${Math.round(back * 100)}%`}</p></header>
+        <p>1回目 ${first}個、${ROUNDS}回目 ${last}個${back === null ? '' : `。最高の回は、昼のペースの${Math.round(back * 100)}%`}</p></header>
       <aside>${bars()}</aside>
       <div class="shrunk"><h2>${shrunk.length ? 'この形、最後は何と呼んでいた？' : '次は、形に呼び名を付けてみる？'}</h2>
         ${shrunk.length ? `<ul>${shrunk.map((h) => `<li>${shape(h.shape)}<p>${sec(h.first)}<i>→</i><b>${sec(h.latest)}</b></p></li>`).join('')}</ul><p>届くまでの秒数</p>` : ''}</div>
