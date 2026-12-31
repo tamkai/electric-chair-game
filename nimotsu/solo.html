@@ -13,7 +13,7 @@
 <body class="peek">
     <nav><button type="button" data-tab="table">iPad</button><button type="button" data-tab="you">あなたのスマホ</button></nav>
     <main>
-        <div class="table" id="table"><div class="seats" id="seats"><span id="people">人数<button type="button" data-seats="2">2人</button><button type="button" data-seats="4">4人</button><button type="button" data-seats="9">9人</button></span><span id="orders">ほしい形<button type="button" data-orders="1">1つ</button><button type="button" data-orders="2">2つ</button></span><span id="numbers">夜の伝票<button type="button" data-numbers="1">番号あり</button><button type="button" data-numbers="0">番号なし</button></span></div><div class="screen host" id="host"></div></div>
+        <div class="table" id="table"><div class="seats" id="seats"><span id="people">人数<button type="button" data-seats="2">2人</button><button type="button" data-seats="4">4人</button><button type="button" data-seats="9">9人</button></span><span id="orders">ほしい形<button type="button" data-orders="1">1つ</button><button type="button" data-orders="2">2つ</button></span></div><div class="screen host" id="host"></div></div>
         <div class="you" id="you"><div class="voices" id="say" hidden><p>仲間の声の代わり（本番では、ここは声だけ）</p><ul id="voices"></ul></div><div class="screen phone" id="phone"></div></div>
     </main>
     <script type="module">
@@ -45,13 +45,6 @@
             for (const b of document.querySelectorAll('[data-orders]')) b.setAttribute('aria-pressed', Number(b.dataset.orders) === n);
         };
         orders(2);
-        /** 夜の伝票に、一覧の番号を出すか。配達中のほかは、いつでも切り替えられる。 */
-        const numbers = (on) => {
-            room.act('HOST-1', 'NUMBERS', { on });
-            for (const b of document.querySelectorAll('[data-numbers]')) b.setAttribute('aria-pressed', (b.dataset.numbers === '1') === on);
-        };
-        numbers(true);
-        document.getElementById('numbers').addEventListener('click', ({ target }) => target.dataset.numbers && numbers(target.dataset.numbers === '1'));
         document.getElementById('orders').addEventListener('click', ({ target }) => target.dataset.orders && orders(Number(target.dataset.orders)));
         document.getElementById('seats').addEventListener('click', ({ target }) => target.dataset.seats && seats(Number(target.dataset.seats)));
 
@@ -66,13 +59,12 @@
         let phase = '';
         const acted = {};
         setInterval(() => {
-            const { players, slips, shelves, open, numbers, board, phase: now } = room.room, t = Date.now() / 1000, mates = Object.keys(players).filter((id) => id !== ME);
+            const { players, slips, shelves, open, plan, board, phase: now } = room.room, t = Date.now() / 1000, mates = Object.keys(players).filter((id) => id !== ME);
             if (now !== phase) { if (now === 'PLAY') show('you'); if (['MEET', 'LOOK', 'REPORT'].includes(now)) show('table'); phase = now; }
             document.getElementById('people').hidden = now !== 'LOBBY';
             document.getElementById('orders').hidden = now !== 'LOBBY' || seated < 3 || seated > 5; // 2つにできるのは3〜5人だけ
-            document.getElementById('numbers').hidden = now === 'PLAY' || (open && now !== 'LOBBY') || now === 'REPORT';
-            document.getElementById('say').hidden = now !== 'PLAY' || open;
-            render(document.getElementById('voices'), mates.filter((id) => slips[id]?.[0]).map((id) => `<li>${players[id].name}${numbers ? `<b>${board.indexOf(slips[id][0].shape) + 1}</b>` : ''}${shape(slips[id][0].shape)}</li>`).join(''));
+            document.getElementById('say').hidden = now !== 'PLAY' || open || !mates.some((id) => slips[id]?.[0]);
+            render(document.getElementById('voices'), mates.filter((id) => slips[id]?.[0]).map((id) => `<li>${players[id].name}${plan.numbers ? `<b>${board.indexOf(slips[id][0].shape) + 1}</b>` : ''}${shape(slips[id][0].shape)}</li>`).join(''));
             if (now !== 'PLAY') return;
             const busy = new Set(); // 仲間は、1人ずつ自分の速さでさばく
             for (const [id, slip] of Object.entries(slips).flatMap(([id, list]) => (open ? list : list.slice(0, 1)).map((s) => [id, s]))) {

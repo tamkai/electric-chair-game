@@ -3,7 +3,7 @@
  *
  * 自分のスマホに出る伝票の形は、いつもほかの人の棚にある。声で伝えて、持っている人に送り出してもらう。
  * 送るときは、形と一緒に「だれの荷物か」も選ぶ。声を聞かずに押しても、まず当たらないようにするため。
- * 伝票は全員に配るのが初めの形。チームで話して、伝え役だけに集めることもできる。
+ * 伝票は全員に配るのが初めの形。チームで話して、依頼者だけに集めることもできる。
  * その前に、仲間の伝票が全部見えていて、各自がひとりでさばく「見える回」を2回おける。間でコツを教え合い、1人ずつの数の変化を見る。
  * 90秒の配達を5回、あいだに作戦会議。話し合いは時間では終わらず、親機の「次へ」で進める（進行役が長さを決められるように）。形は最後まで同じなので、チームの呼び名が育つほど速くなる。
  */
@@ -12,6 +12,7 @@ import { SHAPES } from './shapes.js';
 export const MIN_PLAYERS = 2, MAX_PLAYERS = 9, MAX_NAME = 10;
 export const ROUNDS = 5;        // 見えない回の数
 export const OPEN_ROUNDS = 2;   // その前におく、見える回の数。「見える回だけ」で遊ぶときは1回
+export const TAKERS = ['all', 'one', 'some']; // 夜の依頼者。全員 / 1人 / 何人か
 export const COURSES = ['both', 'blind', 'open']; // 見える回から見えない回へ / 見えない回だけ / 見える回だけ
 /** 秒。open は見える回、play は声だけの回の長さ。dark は明かりが落ちて夜の配達に入るときの間。変えると、画面の説明と換算もついてくる。 */
 export const TIME = { ready: 4, first: 9, dark: 12, open: 60, play: 90 };
@@ -33,7 +34,7 @@ export const newRoom = () => ({
   course: 'both', open: false, // open は、いまが見える回か
   orders: 1,       // 見える回で、1人が同時に出す注文の数（1か2）。2にしても、効くのは3〜5人のときだけ
   lines: true,     // コツの交換で、1人ずつのグラフを出すか
-  numbers: true,   // 声だけの回の伝票に、一覧の番号を出すか。棚には出さない（番号だけで済み、覚えたり伝えたりする必要がなくなるため）
+  numbers: true,   // 次の夜の回の伝票に、一覧の番号を出すか。棚には出さない（番号だけで済み、覚えたり伝えたりする必要がなくなるため）
   board: [],       // 声だけの回で使う形を、ばらばらに並べたもの。番号は並び順で、最後まで変えない
   moved: false,    // 一覧を見ている間に人数が変わり、並べ直したか
   best: 0,         // 見える回だけで遊ぶときの、この部屋の最高
@@ -42,7 +43,8 @@ export const newRoom = () => ({
   pool: [],        // この回までに使っている形の番号
   shown: [],       // 見える回で使った形。見えない回には出さない
   shelves: {},     // id -> 棚に並ぶ形
-  quiet: [],       // 伝票を配らない人（聞き役）の id
+  takers: 'all', picked: [], // 夜の依頼者の決め方（TAKERS）と、選ばれた人の id。回ごとに変えられる
+  plan: { takers: null, numbers: null }, // いまの回の進め方。takers は依頼者の人数で、全員なら null
   slips: {},       // id -> [{ shape, at }]。先頭が、いま声で伝える形。残りは次に来る形の予告。ほかの人にも親機にも送らない
   past: {},        // id -> 直前に伝えた形（続けて同じ形を出さない）
   locks: {},       // id -> 棚が使えるようになる時刻
@@ -50,7 +52,7 @@ export const newRoom = () => ({
   starts: {},      // 回ごとの、配達を始めた時刻
   slipups: [],     // まちがいの記録 { round, when }。だれのまちがいかは残さない
   log: [],         // 届いた記録 { shape, sec, round, from, to }
-  rounds: [],      // 終わった回 { sent, missed, score, sec, tellers, open, pace, gave }。gave は見える回だけで、番号 -> 送った数。tellers は伝え役の人数、全員なら null。pace は声だけの回と同じ長さなら何個か
+  rounds: [],      // 終わった回 { sent, missed, score, sec, takers, numbers, open, pace, gave }。gave は見える回だけで、番号 -> 送った数。takers と numbers は plan の写し。pace は声だけの回と同じ長さなら何個か
   last: null, seq: 0, usedAt: 0,
 });
 
@@ -94,28 +96,28 @@ function lead(room, type, data, here) {
       room.lines = data.on;
       return true;
     case 'NUMBERS':
-      if (room.phase === 'PLAY' || typeof data.on !== 'boolean') return false;
+      if (!planning(room) || typeof data.on !== 'boolean') return false;
       room.numbers = data.on;
       return true;
-    case 'TELLER': { // 伝え役と聞き役を入れ替える。伝え役は必ず1人残す
+    case 'TAKERS': // 夜の、依頼者の決め方。1人や何人かのときは、だれがなるかをチームが決めて PICK で選ぶ
+      if (!planning(room) || !TAKERS.includes(data.mode)) return false;
+      if (data.mode === 'one' && room.picked.length > 1) room.picked = [];
+      room.takers = data.mode;
+      return true;
+    case 'PICK': {
       const id = here.find((i) => room.players[i].no === data.no);
-      if (!id || !['LOBBY', 'MEET'].includes(room.phase)) return false;
-      if (room.quiet.includes(id)) room.quiet = room.quiet.filter((q) => q !== id);
-      else if (tellers(room, here).length > 1) room.quiet.push(id);
-      else return false;
+      if (!id || !planning(room) || room.takers === 'all') return false;
+      if (room.takers === 'one') room.picked = [id];
+      else room.picked = room.picked.includes(id) ? room.picked.filter((p) => p !== id) : [...room.picked, id];
       return true;
     }
-    case 'EVERYONE':
-      if (!['LOBBY', 'MEET'].includes(room.phase) || !room.quiet.length) return false;
-      room.quiet = [];
-      return true;
     case 'START': {
       if (!['LOBBY', 'REPORT'].includes(room.phase) || !enough(here)) return false;
       const players = Object.fromEntries(here.map((id) => [id, room.players[id]]));
       Object.assign(room, newRoom(), { players, ...keep(room) });
       return begin(room, here);
     }
-    case 'NEXT': return ['MEET', 'LOOK'].includes(room.phase) && enough(here) && begin(room, here);
+    case 'NEXT': return ['MEET', 'LOOK'].includes(room.phase) && enough(here) && (!planning(room) || chosen(room, here).length > 0) && begin(room, here);
     case 'RESET':
       if (room.phase === 'LOBBY') return false;
       Object.assign(room, newRoom(), { players: room.players, ...keep(room) });
@@ -125,14 +127,20 @@ function lead(room, type, data, here) {
 }
 
 /** 次のゲームにも持ちこすもの。 */
-const keep = ({ quiet, course, orders, lines, numbers, best, seq }) => ({ quiet, course, orders, lines, numbers, best, seq });
+const keep = ({ course, orders, lines, best, seq }) => ({ course, orders, lines, best, seq });
 
-/** 伝票を配る人。伝え役が全員いなくなったときと、見える回は、全員に配る。 */
-function tellers(room, here) {
-  if (room.open && room.phase === 'PLAY') return here;
-  const list = here.filter((id) => !room.quiet.includes(id));
+/** 夜の進め方を選べるとき。次が夜の配達になる話し合いの間だけ。 */
+const planning = (room) => room.phase === 'LOOK' || (room.phase === 'MEET' && !room.open);
+const chosen = (room, here) => here.filter((id) => room.takers === 'all' || room.picked.includes(id));
+
+/** 依頼者（伝票が出て、ほしい形を声で伝える人）。昼と、依頼者が全員いなくなったときは、全員になる。 */
+function takers(room, here) {
+  const list = room.open ? here : chosen(room, here);
   return list.length ? list : here;
 }
+
+/** 進め方が同じ回か。依頼者の人数や番号のあるなしで難しさが変わるので、ちがう回どうしの数はくらべない。 */
+export const alike = (a, b) => a.takers === b.takers && a.numbers === b.numbers;
 
 const enough = (here) => here.length >= MIN_PLAYERS && here.length <= MAX_PLAYERS;
 
@@ -145,8 +153,7 @@ function advance(room, here) {
     return repair(room, here), true;
   }
   const done = room.log.filter((l) => l.round === room.round);
-  const playing = here.filter((id) => room.shelves[id]), telling = tellers(room, playing).length;
-  room.rounds.push({ sent: room.sent, missed: room.missed, score: score(room), sec: average(done), tellers: telling < playing.length ? telling : null, open: room.open, pace: score(room) * (room.open ? TIME.play / TIME.open : 1),
+  room.rounds.push({ sent: room.sent, missed: room.missed, score: score(room), sec: average(done), ...room.plan, open: room.open, pace: score(room) * (room.open ? TIME.play / TIME.open : 1),
     gave: room.open ? Object.fromEntries(race(room).map((c) => [c.no, c.gave])) : null });
   if (room.open) room.best = Math.max(room.best, score(room));
   const over = room.open ? room.course === 'open' : room.round >= ROUNDS;
@@ -168,6 +175,8 @@ function begin(room, here) {
     Object.assign(room, { phase: 'LOOK', endsAt: 0, metAt: looking ? room.metAt : now(), moved: looking, slips: {}, last: null });
     return true;
   }
+  const count = takers(room, here).length;
+  room.plan = open ? { takers: null, numbers: null } : { takers: count < here.length ? count : null, numbers: room.numbers };
   room.round = open ? 1 - left : Math.max(0, room.round) + 1;
   Object.assign(room, { phase: 'READY', endsAt: now() + (room.round === 1 ? TIME.dark : !room.rounds.length ? TIME.first : TIME.ready), slips: {}, locks: {}, sent: 0, missed: 0, last: null });
   return true;
@@ -197,15 +206,15 @@ function deal(room, here) {
 /** 見える回で、1人が出す注文の枠の数。2人は相手が1人なので増やしても変わらず、6人以上は画面に入らない。 */
 const frames = (room, n) => (n >= 3 && n <= 5 ? room.orders : 1);
 
-/** 足りない伝票と、持ち主がいなくなった伝票を出し直す。総数は人数ぶんで、伝え役で分け合う（2枚目からは予告）。変えたら true。 */
+/** 足りない伝票と、持ち主がいなくなった伝票を出し直す。総数は人数ぶんで、依頼者で分け合う（2枚目からは予告）。変えたら true。 */
 export function repair(room, here) {
   if (room.phase !== 'PLAY') return false;
-  const playing = here.filter((id) => room.shelves[id]), telling = tellers(room, playing);
+  const playing = here.filter((id) => room.shelves[id]), taking = takers(room, playing);
   const alive = (s) => playing.some((id) => room.shelves[id].includes(s.shape));
   let changed = false;
-  telling.forEach((id, i) => {
+  taking.forEach((id, i) => {
     const slips = room.slips[id] ??= [];
-    const quota = room.open ? frames(room, playing.length) : Math.min(MAX_SLIPS, Math.floor(playing.length / telling.length) + (i < playing.length % telling.length ? 1 : 0));
+    const quota = room.open ? frames(room, playing.length) : Math.min(MAX_SLIPS, Math.floor(playing.length / taking.length) + (i < playing.length % taking.length ? 1 : 0));
     for (let k = 0; k < Math.max(quota, slips.length); k++) if (!slips[k] || !alive(slips[k])) changed = issue(room, id, k, playing) || changed;
   });
   return changed;
@@ -322,10 +331,11 @@ function curve(room, round, no = null) {
     .map(([when, d]) => [Math.max(0, Math.round((when - room.starts[round]) * 10) / 10), Math.max(0, sum += d)]);
 }
 
-/** 親機の、時間とともに伸びるグラフ。くらべるのは1つ前の回で、見える回と声だけの回はくらべない。 */
+/** 親機の、時間とともに伸びるグラフ。くらべるのは、昼なら1つ前の回、夜なら同じ進め方で前にやった回。nth はそれが何回目か。 */
 function chart(room) {
-  const { round, open } = room, first = open ? room.course === 'open' || round === 1 - OPEN_ROUNDS : round === 1;
-  return { length: open ? TIME.open : TIME.play, now: curve(room, round), before: first ? null : curve(room, round - 1) };
+  const { round, open } = room, nights = room.rounds.filter((r) => !r.open).slice(0, Math.max(0, round - 1));
+  const last = open ? (room.course === 'open' || round === 1 - OPEN_ROUNDS ? null : round - 1) : nights.findLastIndex((r) => alike(r, room.plan)) + 1 || null;
+  return { length: open ? TIME.open : TIME.play, now: curve(room, round), before: last === null ? null : curve(room, last), nth: last === null ? null : open ? last + OPEN_ROUNDS : last };
 }
 
 /** コツの交換で親機に出す、1人ずつの線（席の順）。くらべるのは、その人の1つ前の見える回だけ。 */
@@ -338,8 +348,19 @@ const race = (room) => tally(room, room.log.filter((l) => l.round === room.round
 /** 最後の振り返り。答えは言わず、伸びた事実だけを出す。 */
 export function report(room) {
   const s = room.rounds.filter((r) => !r.open).map((r) => r.score), seen = room.rounds.filter((r) => r.open).sort((a, b) => b.score - a.score)[0];
+  // 伸びは、同じ進め方の回どうしでだけくらべる
+  const groups = [];
+  room.rounds.filter((r) => !r.open).forEach((r, i) => {
+    const g = groups.find((x) => alike(x, r)), one = { nth: i + 1, score: r.score };
+    if (g) g.list.push(one); else groups.push({ takers: r.takers, numbers: r.numbers, list: [one] });
+  });
   let jump = null;
-  for (let i = 1; i < s.length; i++) if (s[i] - s[i - 1] > (jump?.gain ?? 0)) jump = { to: i + 1, gain: s[i] - s[i - 1] };
+  for (const { list } of groups) for (let i = 1; i < list.length; i++) {
+    const gain = list[i].score - list[i - 1].score;
+    if (gain > (jump?.gain ?? 0)) jump = { from: list[i - 1].nth, to: list[i].nth, gain };
+  }
+  const main = groups.filter((g) => g.list.length > 1).sort((a, b) => b.list.length - a.list.length)[0], from = main?.list[0], to = main?.list.at(-1);
+  const grown = main ? { takers: main.takers, numbers: main.numbers, from, to } : null;
   const shrunk = history(room).filter((h) => h.count >= 2 && h.latest < h.first)
     .sort((a, b) => (b.first - b.latest) - (a.first - a.latest)).slice(0, 3);
   // 声だけの回で届いた分だけを数える。見える回だけで遊んだときは、その回を数える
@@ -349,7 +370,7 @@ export function report(room) {
   for (const { from, to } of counted) { const key = [from, to].sort((a, b) => a - b).join('-'); links[key] = (links[key] ?? 0) + 1; }
   const lines = Object.entries(links).map(([key, count]) => ({ pair: key.split('-').map(Number), count }));
   // back は、見える回とくらべて何割まで取り戻したか。長さがちがうので、同じ時間あたりでくらべる
-  return { links: lines, crew: tally(room, counted), open: seen?.score ?? null, back: seen?.pace > 0 && s.length ? Math.max(...s) / seen.pace : null, times: s[0] > 0 && s.at(-1) > s[0] ? s.at(-1) / s[0] : null, jump, shrunk };
+  return { links: lines, crew: tally(room, counted), open: seen?.score ?? null, back: seen?.pace > 0 && s.length ? Math.max(...s) / seen.pace : null, times: from?.score > 0 && to.score > from.score ? to.score / from.score : null, grown, mixed: groups.length > 1, total: s.reduce((a, b) => a + b, 0), jump, shrunk };
 }
 
 function mix(list) {
@@ -367,7 +388,7 @@ export function viewFor(room, who, { here }) {
   return {
     phase, round, course: room.course, open: room.open, best: room.best, sent, missed, score: score(room), rounds, last,
     left: room.endsAt ? Math.max(0, room.endsAt - t) : null,
-    players: Object.entries(players).map(([id, p]) => ({ ...p, online: here.includes(id), teller: !room.quiet.includes(id) })).filter((p) => p.online || phase !== 'LOBBY').sort((a, b) => a.no - b.no),
+    players: Object.entries(players).map(([id, p]) => ({ ...p, online: here.includes(id), taker: chosen(room, [id]).length > 0 })).filter((p) => p.online || phase !== 'LOBBY').sort((a, b) => a.no - b.no),
     // 一度も届いていない形は、会議でも伏せておく
     shapes: phase === 'MEET' && !room.open ? history(room).map((h) => (h.count ? h : { shape: null, count: 0 })) : null,
     // 見える回のあいだだけの、1人ずつの数。before は1つ前の見える回の数。声だけの回に入ったら出さない
@@ -375,11 +396,11 @@ export function viewFor(room, who, { here }) {
     chart: !me && ['PLAY', 'MEET'].includes(phase) ? chart(room) : null,
     lines: !me && phase === 'MEET' && room.open && room.lines ? lines(room) : null,
     // 一覧は親機だけに、見て話す間だけ出す。だれの棚の形かは出さない
-    board: !me && phase === 'LOOK' ? room.board : null, moved: room.moved, numbers: room.numbers,
+    board: !me && phase === 'LOOK' ? room.board : null, moved: room.moved, numbers: room.numbers, takers: room.takers, plan: room.plan, unpicked: !chosen(room, here).length,
     talked: ['MEET', 'LOOK'].includes(phase) ? Math.max(0, t - room.metAt) : null,
     openLeft: openLeft(room),
     report: phase === 'REPORT' ? report(room) : null,
-    me: me ? { no: me.no, name: me.name, shelf: room.shelves[who] ?? null, teller: !room.quiet.includes(who), slips: room.open ? [] : (room.slips[who] ?? []).map((s) => s.shape), nos: room.numbers && !room.open ? (room.slips[who] ?? []).map((s) => room.board.indexOf(s.shape) + 1) : null, age: room.slips[who]?.[0] ? t - room.slips[who][0].at : 0,
+    me: me ? { no: me.no, name: me.name, shelf: room.shelves[who] ?? null, taker: chosen(room, [who]).length > 0, slips: room.open ? [] : (room.slips[who] ?? []).map((s) => s.shape), nos: room.plan.numbers ? (room.slips[who] ?? []).map((s) => room.board.indexOf(s.shape) + 1) : null, age: room.slips[who]?.[0] ? t - room.slips[who][0].at : 0,
       targets: here.filter((id) => id !== who && room.slips[id]?.length).map((id) => ({ no: players[id].no, shapes: room.open ? room.slips[id].map((s) => s.shape) : [] })).sort((a, b) => a.no - b.no), lock: Math.max(0, (room.locks[who] ?? 0) - t) } : null,
   };
 }

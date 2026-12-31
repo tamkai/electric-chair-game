@@ -3,7 +3,7 @@ import { qrSvg } from '../static/framework/kit/room.js';
 import { esc, render } from '../static/framework/kit/ui.js';
 import { advance, chart, spark, valueAt } from './chart.js';
 import { Clock } from './clock.js';
-import { COURSES, MAX_PLAYERS, MIN_PLAYERS, OPEN_ROUNDS, ROUNDS, TIME } from './game.js';
+import { COURSES, MAX_PLAYERS, MIN_PLAYERS, OPEN_ROUNDS, ROUNDS, TIME, alike } from './game.js';
 import { Mood, mark, scene } from './scene.js';
 import { shape } from './shapes.js';
 import { sounds } from './sound.js';
@@ -78,26 +78,28 @@ export function startHost({ root, connect, url = null }) {
   const seenBest = () => state.rounds.filter((r) => r.open).sort((a, b) => b.score - a.score)[0];
   const nth = () => state.round + OPEN_ROUNDS;
   const title = () => (state.open ? `昼の配達${state.course === 'both' ? ` ${nth()}回目` : ''}` : `夜の配達 ${state.round}回目`);
-  const heading = (title, next) => `<header><h1>${title}</h1><span class="talk">話し始めて <b data-talk></b></span>${state.players.filter((p) => p.online).length < MIN_PLAYERS ? act('NEXT', '2人から進めます', 'main', 'disabled') : act('NEXT', next)}</header>`;
+  const heading = (title, next) => `<header><h1>${title}</h1><span class="talk">話し始めて <b data-talk></b></span>${state.players.filter((p) => p.online).length < MIN_PLAYERS ? act('NEXT', '2人から進めます', 'main', 'disabled') : state.unpicked && (state.phase === 'LOOK' || !state.open) ? act('NEXT', '依頼者を選んでください', 'main', 'disabled') : act('NEXT', next)}</header>`;
 
   /** 夜に使う荷物の一覧。日が暮れる前にだけ見せる。だれの棚にあるかは、話して確かめる。 */
   function look() {
     const n = state.board.length;
     return `<section class="look">${heading('夜に運ぶ荷物', '夜の配達へ')}
-      <p>${state.moved ? '<b>人数が変わったので、並べ直しました。</b>' : ''}自分の棚の形は、何番？　だれが何を持っているか、明るいうちに話そう。<br>夜になると、この一覧は見えない。${state.numbers ? '伝票には番号が出るが、棚には出ない。' : ''}</p>
-      <ol class="${n > 21 ? 'tall' : ''}" style="--cols:${Math.ceil(n / 3)};--wide:${Math.ceil(Math.sqrt(n * 0.9))}">${state.board.map((s, i) => `<li><b>${i + 1}</b>${shape(s)}</li>`).join('')}</ol></section>`;
+      <p>${state.moved ? '<b>人数が変わったので、並べ直しました。</b>' : ''}自分の棚の形は、何番？　だれが何を持っているか、明るいうちに話そう。<br>夜になると、この一覧は見えない。</p>
+      <ol class="${n > 21 ? 'tall' : ''}" style="--cols:${Math.ceil(n / 3)};--wide:${Math.ceil(Math.sqrt(n * 0.9))}">${state.board.map((s, i) => `<li><b>${i + 1}</b>${shape(s)}</li>`).join('')}</ol>${plan()}</section>`;
   }
 
-  /** 伝票を配る人を、チームで決めるところ。押すと入れ替わる。 */
-  function roles() {
-    const all = state.players.every((p) => p.teller), crew = state.players.filter((p) => p.online);
-    return `<div class="roles"><h2>伝票を配る人<small>${all ? '全員' : `${crew.filter((p) => p.teller).length}人`}</small>${all ? '' : act('EVERYONE', '全員に戻す', 'link')}</h2>
-      ${state.phase === 'LOBBY' ? seat() : ''}<ul>${crew.map((p) => `<li><button type="button" data-no="${p.no}" aria-pressed="${p.teller}">${esc(p.name)}<small>${p.teller ? '伝票あり' : '聞くだけ'}</small></button></li>`).join('')}</ul></div>`;
+  /** 次の夜の進め方。依頼者はゲームからは指名せず、だれがなるかはチームが決めて名前を押す。 */
+  function plan() {
+    const pick = (attr, now, list) => `<span class="course" role="group">${list.map(([v, label]) => `<button type="button" data-${attr}="${v}" aria-pressed="${v === now}">${label}</button>`).join('')}</span>`;
+    return `<div class="plan"><div><h2>${state.phase === 'LOOK' ? 1 : state.round + 1}回目の進め方</h2><span>依頼者${pick('takers', state.takers, [['all', '全員'], ['one', '1人'], ['some', '何人か']])}</span><span>伝票の番号${pick('numbers', state.numbers, [[true, 'あり'], [false, 'なし']])}</span></div>
+      ${state.takers === 'all' ? '' : `<div class="roles"><p>${state.takers === 'one' ? 'だれが依頼者？' : '依頼者はだれ？'}</p><ul>${state.players.filter((p) => p.online).map((p) => `<li><button type="button" data-no="${p.no}" aria-pressed="${p.taker}">${esc(p.name)}</button></li>`).join('')}</ul></div>`}</div>`;
   }
+  /** 進め方の短い名前。 */
+  const way = (r) => `依頼者${r.takers ? `${r.takers}人` : '全員'}${r.numbers ? '' : '・番号なし'}`;
   const seat = () => (state.players.length > 2 ? '<p class="seat">この順で、時計回りに座る</p>' : '');
   /** 見える回は短いので、声だけの回と同じ長さに直した数でくらべる。 */
   const same = TIME.open === TIME.play, pace = (r) => Math.round(r.pace);
-  const style = (r) => (r.open ? (same ? '各自' : `${TIME.play}秒なら`) : r.tellers ? `伝え役${r.tellers}` : '全員');
+  const style = (r) => (r.open ? (same ? '各自' : `${TIME.play}秒なら`) : `${r.takers ? `${r.takers}人` : '全員'}${r.numbers ? '' : '<br>番号なし'}`);
 
   function draw() { render(view, { LOBBY: lobby, READY: ready, PLAY: play, MEET: meet, LOOK: look, REPORT: ending }[state.phase]()); talk(); }
 
@@ -108,7 +110,7 @@ export function startHost({ root, connect, url = null }) {
           ${state.course === 'open' ? '' : `<li data-mode="night">${scene('680 190 480 170')}<h2>${mark(true)}夜の配達<small>${TIME.play}秒 × ${ROUNDS}回</small></h2><p class="why">チームで、最大の力を出す</p><p>停電で見えない。<b>声で</b>伝えて、送ってもらう。</p></li>`}</ul>
         <p>${state.course === 'open' ? '全員で何個送れるか。' : '<b>スマホの画面を見せるのだけは禁止。</b>ほかは何をしてもいい。'}</p></div>
       <div class="join">${url ? `<div class="qr" role="img" aria-label="参加用のQRコード">${qrSvg(url)}</div><p>スマホで読み取って参加</p><small>${esc(url.replace(/^https?:\/\//, ''))}</small>` : ''}</div>
-      ${n > 1 && state.course !== 'open' ? roles() : n > 1 ? `<div class="roles"><h2>${n}人が参加中</h2>${seat()}<ul class="names">${state.players.map((p) => `<li>${esc(p.name)}</li>`).join('')}</ul></div>` : `<p class="crew">${n ? esc(state.players[0].name) : `${MIN_PLAYERS}〜${MAX_PLAYERS}人で遊べます`}</p>`}
+      ${n > 1 ? `<div class="roles"><h2>${n}人が参加中</h2>${seat()}<ul class="names">${state.players.map((p) => `<li>${esc(p.name)}</li>`).join('')}</ul></div>` : `<p class="crew">${n ? esc(state.players[0].name) : `${MIN_PLAYERS}〜${MAX_PLAYERS}人で遊べます`}</p>`}
       <div class="go"><div class="course" role="group" aria-label="遊び方">${COURSES.map((c) => `<button type="button" data-course="${c}" aria-pressed="${state.course === c}">${{ both: '昼から夜へ', blind: '夜だけ', open: '昼だけ' }[c]}</button>`).join('')}</div>
         ${act('START', missing > 0 ? `あと${missing}人` : `${n}人で始める`, 'main', missing > 0 ? 'disabled' : '')}</div></section>`;
   }
@@ -117,19 +119,21 @@ export function startHost({ root, connect, url = null }) {
     const { open, round, rounds } = state, dark = !open && round === 1;
     const head = mood.falling ? '日が暮れてきた' : dark ? '停電だ！' : `${mark(!open)}${title()}`;
     const note = mood.falling ? '' : open ? (rounds.length ? '棚の形は、さっきと同じ。' : 'スマホに、仲間がほしい形が見える。<br>棚にあったら、その人へはじく。')
-      : dark ? 'ここからは夜の配達。使えるのは声だけ。<br>スマホの上の形を声で伝え、棚の形を頼まれたら、その人へ。' : `前回は ${rounds.at(-1).score}個`;
-    return `<section class="ready">${scene()}<h1>${head}</h1><strong ${mood.falling ? '' : 'data-clock'}></strong><p>${note}</p></section>`;
+      : dark ? 'ここからは夜の配達。使えるのは声だけ。<br>スマホの上の形を声で伝え、棚の形を頼まれたら、その人へ。' : '使えるのは声だけ。';
+    const who = state.players.filter((p) => p.taker).map((p) => esc(p.name)).join('、');
+    const how = open || mood.falling ? '' : `<p class="how">依頼者は<b>${state.plan.takers ? who : '全員'}</b>　伝票の番号<b>${state.plan.numbers ? 'あり' : 'なし'}</b></p>`;
+    return `<section class="ready">${scene()}<h1>${head}</h1><strong ${mood.falling ? '' : 'data-clock'}></strong>${how}<p>${note}</p></section>`;
   }
 
   /** グラフの名札。[今回, 前回]。 */
-  const names = () => { const k = state.open ? nth() : state.round; return [`${k}回目`, `${k - 1}回目`]; };
+  const names = () => { const k = state.open ? nth() : state.round; return [`${k}回目`, `${state.chart.nth}回目`]; };
 
   function play() {
     const { before } = state.chart, seen = seenBest(), t = elapsed();
     const note = before ? `${names()[1]}のいまごろは <b data-before>${valueAt(before, t)}</b>個`
-      : state.open ? (state.course === 'open' && state.best ? `この部屋の最高は ${state.best}個` : 'みんなで') : seen ? `昼は ${same ? '' : `${TIME.play}秒なら `}${pace(seen)}個` : 'みんなで';
+      : !state.open && (state.round > 1 || state.plan.takers) ? 'この進め方は、はじめて' : state.open ? (state.course === 'open' && state.best ? `この部屋の最高は ${state.best}個` : 'みんなで') : seen ? `昼は ${same ? '' : `${TIME.play}秒なら `}${pace(seen)}個` : 'みんなで';
     const head = popped?.type === 'sent' ? `<span class="parcel">${shape(popped.shape)}</span>` : popped ? '<span class="wrong">ちがう荷物　1個減る</span>' : '';
-    return `<section class="play"><header><b>${mark(!state.open)}<span>${title()}</span></b><div class="tally"><strong>${state.score}</strong><span>個</span><p>${note}</p></div><span class="time"><i data-clock></i>秒</span></header>
+    return `<section class="play"><header><b>${mark(!state.open)}<span>${title()}${state.open ? '' : `<small>${way(state.plan)}</small>`}</span></b><div class="tally"><strong>${state.score}</strong><span>個</span><p>${note}</p></div><span class="time"><i data-clock></i>秒</span></header>
       ${chart(state.chart, names(), t, head)}</section>`;
   }
 
@@ -147,8 +151,8 @@ export function startHost({ root, connect, url = null }) {
     const seen = seenBest(), list = Array.from({ length: ROUNDS }, (_, i) => blind()[i]);
     if (seen) list.unshift(seen);
     const max = Math.max(1, ...state.rounds.map((r) => r.pace));
-    return `<ol class="bars${seen ? ' six' : ''}" style="--n:${list.length}">${list.map((r, i) => {
-      return `<li class="${r?.open ? 'seen' : r === state.rounds.at(-1) ? 'now' : ''}"><div><b>${r ? pace(r) : ''}</b><i style="--h:${r ? r.pace / max : 0}"></i></div><span>${r?.open ? '昼' : seen ? `${i}回` : `${i + 1}回目`}<small>${r ? style(r) : ''}</small></span></li>`;
+    return `<ol class="bars${seen ? ' six' : ''}${blind().some((r) => !r.numbers) ? ' two' : ''}" style="--n:${list.length}">${list.map((r, i) => {
+      return `<li class="${r?.open ? 'seen' : r === state.rounds.at(-1) ? 'now' : ''} ${r?.takers ? 'few' : ''}"><div><b>${r ? pace(r) : ''}</b><i style="--h:${r ? r.pace / max : 0}"></i></div><span>${r?.open ? '昼' : seen ? `${i}回` : `${i + 1}回目`}<small>${r ? style(r) : ''}</small></span></li>`;
     }).join('')}</ol>`;
   }
 
@@ -161,20 +165,20 @@ export function startHost({ root, connect, url = null }) {
         <p>${before === undefined ? '1人ずつの、送った数' : state.lines ? '薄い線が1回目、黒い線が2回目' : '白が1回目、黒が2回目'}${act('LINES', state.lines ? 'グラフを隠す' : 'グラフを出す', 'link')}</p></aside>
       <div class="lines">${chart(state.chart, names())}</div>
       <div class="next">${more ? '<h2>次も、同じ棚でもう1回</h2><p>どうやって見つけた？　どこで止まった？<br>やり方を話して、みんなの数を増やそう。</p>' : '<h2>次は、夜の配達</h2><p>チームの力を、どこまで出せるか。<br>伝票は見えなくなり、使えるのは声だけ。</p>'}</div>
-      ${more ? '' : roles()}</section>`;
+      </section>`;
   }
 
   function meet() {
     if (state.open) return rest();
-    const r = state.rounds.at(-1), prev = blind().at(-2), diff = prev ? r.score - prev.score : 0;
+    const r = state.rounds.at(-1), nights = blind(), prev = nights.slice(0, -1).findLastIndex((x) => alike(x, r)), diff = prev < 0 ? 0 : r.score - nights[prev].score;
     const known = state.shapes?.filter((s) => s.count).length;
     return `<section class="meet">${heading('作戦会議', `${state.round + 1}回目へ`)}
-      <aside><h2>${r.score}個 届いた${diff > 0 ? `<small>前回より ${diff}個多い</small>` : ''}</h2><div class="trends">${bars()}${chart(state.chart, names())}</div>
+      <aside><h2>${r.score}個 届いた<small>${way(r)}${diff > 0 ? `　${prev + 1}回目より ${diff}個多い` : ''}</small></h2><div class="trends">${bars()}${chart(state.chart, names())}</div>
         <p>${r.sec === null ? '' : `1個 平均${sec(r.sec)}`}${r.missed ? `　まちがい ${r.missed}回` : ''}</p></aside>
       <div class="known"><h2>これまでに届いた形 <small>${known}／${state.shapes.length}</small></h2>
         <ul style="--cols:${state.shapes.length > 24 ? 7 : state.shapes.length > 12 ? 6 : 4}">${state.shapes.map((s) => (s.count ? `<li>${shape(s.shape)}<small>${sec(s.latest)}</small></li>` : '<li class="unknown">？</li>')).join('')}</ul>
         <p>秒数は、いちばん最近届いたときにかかった時間</p></div>
-      ${roles()}</section>`;
+      ${plan()}</section>`;
   }
 
   /** だれとだれの間で届いたか（線が太いほど多い）と、1人ずつの数。どちらも席の順で、順位は付けない。 */
@@ -189,14 +193,14 @@ export function startHost({ root, connect, url = null }) {
   }
 
   function ending() {
-    const { times, jump, shrunk, open, back } = state.report;
+    const { times, jump, shrunk, open, back, grown, mixed, total } = state.report;
     if (!blind().length) {
       return `<section class="ending only"><header><h1><b>${open}個</b> 送った</h1><p>${open >= state.best ? 'この部屋の最高記録' : `この部屋の最高は ${state.best}個`}${state.rounds[0].missed ? `　まちがい ${state.rounds[0].missed}回` : ''}</p></header>
         ${web(state.report)}<footer>${act('RESET', '最初に戻る', 'sub')}${act('START', 'もう一度')}</footer></section>`;
     }
     const first = blind()[0].score, last = blind().at(-1).score;
-    return `<section class="ending"><header><h1>${times ? `<b>${Number(times.toFixed(1))}倍</b>に伸びた` : `最高記録 <b>${best()}個</b>`}</h1>${jump ? `<p class="ask">${jump.to}回目で <b>＋${jump.gain}個</b>。<br>その前の会議で、何を変えた？</p>` : ''}
-        <p>1回目 ${first}個、${ROUNDS}回目 ${last}個${back === null ? '' : `。最高の回は、昼のペースの${Math.round(back * 100)}%`}</p></header>
+    return `<section class="ending"><header><h1>${times ? `<b>${Number(times.toFixed(1))}倍</b>に伸びた` : mixed ? `夜に <b>${total}個</b> 届いた` : `最高記録 <b>${best()}個</b>`}</h1>${jump ? `<p class="ask">${mixed ? `${jump.to}回目は、同じ進め方の${jump.from}回目より` : `${jump.to}回目で`} <b>＋${jump.gain}個</b>。<br>${mixed ? '何が変わった' : 'その前の会議で、何を変えた'}？</p>` : ''}
+        <p>${mixed ? (grown ? `${way(grown)}の回　${grown.from.nth}回目 ${grown.from.score}個 → ${grown.to.nth}回目 ${grown.to.score}個` : '進め方を変えながら、5回運んだ') : `1回目 ${first}個、${ROUNDS}回目 ${last}個`}${mixed || back === null ? '' : `。最高の回は、昼のペースの${Math.round(back * 100)}%`}</p></header>
       <aside>${bars()}</aside>
       <div class="shrunk"><h2>${shrunk.length ? 'この形、最後は何と呼んでいた？' : '次は、形に呼び名を付けてみる？'}</h2>
         ${shrunk.length ? `<ul>${shrunk.map((h) => `<li>${shape(h.shape)}<p>${sec(h.first)}<i>→</i><b>${sec(h.latest)}</b></p></li>`).join('')}</ul><p>届くまでの秒数</p>` : ''}</div>
@@ -206,7 +210,10 @@ export function startHost({ root, connect, url = null }) {
 
   root.addEventListener('click', ({ target }) => {
     const no = target.closest('[data-no]')?.dataset.no;
-    if (no) return net.send('TELLER', { no: Number(no) });
+    if (no) return net.send('PICK', { no: Number(no) });
+    const { takers, numbers } = target.closest('[data-takers], [data-numbers]')?.dataset ?? {};
+    if (takers) return net.send('TAKERS', { mode: takers });
+    if (numbers) return net.send('NUMBERS', { on: numbers === 'true' });
     const course = target.closest('[data-course]')?.dataset.course;
     if (course) return net.send('COURSE', { course });
     const action = target.closest('[data-act]')?.dataset.act;

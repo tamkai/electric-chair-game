@@ -13,6 +13,12 @@ function table(n, course = 'blind') {
   t.next = (s) => { wait(s); return t.act('P-1', 'TICK'); };
   t.play = () => { while (room.phase !== 'PLAY') { if (room.phase === 'LOOK') t.act('HOST', 'NEXT'); t.next(TIME.dark); } }; // 始まるまで待つ
   t.go = () => { assert.ok(t.act('HOST', 'NEXT')); t.play(); }; // 話し合いを終えて、次の配達へ
+  t.takers = (...nos) => { // 夜の前の一覧で、依頼者を選ぶ
+    t.act('HOST', 'START');
+    assert.ok(t.act('HOST', 'TAKERS', { mode: nos.length === 1 ? 'one' : 'some' }));
+    for (const no of nos) assert.ok(t.act('HOST', 'PICK', { no }));
+    t.play();
+  };
   t.owner = (shape) => Object.keys(room.shelves).find((id) => room.shelves[id].includes(shape));
   t.deliver = (from) => { const { shape } = room.slips[from][0]; return t.act(t.owner(shape), 'TAP', { shape, to: room.players[from].no }); };
   for (const id of ids) { t.act(id, 'JOIN', { name: id }); t.here.push(id); }
@@ -85,7 +91,7 @@ test('5回で終わり、棚は最後まで同じ。伸びた倍率と、いち�
   assert.deepEqual(room.rounds.map((r) => r.score), counts);
   const { report } = viewFor(room, 'HOST', { here: t.here });
   assert.equal(report.times, 4);
-  assert.deepEqual(report.jump, { to: 3, gain: 5 });
+  assert.deepEqual(report.jump, { from: 2, to: 3, gain: 5 });
   assert.equal(report.shrunk.length, 3);
   assert.equal(report.links.reduce((sum, l) => sum + l.count, 0), 39);
   assert.ok(report.links.every((l) => l.pair[0] < l.pair[1]));
@@ -131,11 +137,10 @@ test('話し合いは時間では進まず、親機の「次へ」で進む。1�
   assert.equal(room.round, 2);
 });
 
-test('伝え役を決めると、伝票の総数は変えずに集まる。棚は全員が持ち、伝え役は必ず1人残る', () => {
-  for (const [n, quiet, expected] of [[3, [2, 3], [3]], [4, [3, 4], [2, 2]], [5, [4, 5], [2, 2, 1]], [8, [3, 4, 5, 6, 7, 8], [4, 4]]]) {
+test('依頼者を回ごとに選べる。伝票の総数は変えずに集まり、棚は全員が持つ。選ぶまでは始められない', () => {
+  for (const [n, nos, expected] of [[3, [1], [3]], [4, [1, 2], [2, 2]], [5, [1, 2, 3], [2, 2, 1]], [8, [1, 2], [4, 4]], [9, [1], [4]]]) {
     const t = table(n), { room } = t;
-    for (const no of quiet) assert.ok(t.act('HOST', 'TELLER', { no }));
-    t.act('HOST', 'START'); t.play();
+    t.takers(...nos);
     assert.equal(Object.keys(room.shelves).length, n);
     for (let i = 0; i < 100; i++) {
       assert.deepEqual(Object.values(room.slips).map((s) => s.length), expected);
@@ -143,24 +148,45 @@ test('伝え役を決めると、伝票の総数は変えずに集まる。棚�
       assert.equal(new Set(all).size, all.length);
       assert.ok(t.deliver('P-1'));
     }
+    assert.equal(t.act('HOST', 'TAKERS', { mode: 'all' }), false); // 配達中は変えられない
     t.next(TIME.play);
-    assert.equal(room.rounds[0].tellers, expected.length);
+    assert.equal(room.rounds[0].takers, expected.length);
     const shelves = structuredClone(room.shelves);
-    assert.ok(t.act('HOST', 'EVERYONE')); // 会議で変えても、棚は同じまま
+    assert.ok(t.act('HOST', 'TAKERS', { mode: 'all' })); // 会議で変えても、棚は同じまま
     t.go();
     assert.deepEqual(room.shelves, shelves);
     assert.deepEqual(Object.values(room.slips).map((s) => s.length), Array(n).fill(1));
-    assert.equal(t.act('HOST', 'TELLER', { no: 1 }), false); // 配達中は変えられない
   }
-  const t = table(2);
-  assert.ok(t.act('HOST', 'TELLER', { no: 1 }));
-  assert.equal(t.act('HOST', 'TELLER', { no: 2 }), false);
+  const t = table(4), view = () => viewFor(t.room, 'HOST', { here: t.here });
+  assert.equal(t.act('HOST', 'TAKERS', { mode: 'one' }), false); // 選べるのは、夜の前と夜の会議だけ
+  t.act('HOST', 'START');
+  assert.ok(t.act('HOST', 'TAKERS', { mode: 'one' }));
+  assert.equal(view().unpicked, true);
+  assert.equal(t.act('HOST', 'NEXT'), false);
+  t.act('HOST', 'PICK', { no: 2 }); t.act('HOST', 'PICK', { no: 3 }); // 1人のときは、押すたびに替わる
+  assert.deepEqual(view().players.filter((p) => p.taker).map((p) => p.no), [3]);
+  assert.ok(t.act('HOST', 'NEXT'));
 });
 
-test('伝え役が全員抜けたら、残った人に伝票を配る', () => {
+test('くらべるのは、依頼者の人数と番号のあるなしが同じ回だけ', () => {
+  const t = table(4), { room } = t, view = () => viewFor(room, 'HOST', { here: t.here });
+  const play = (count) => { t.play(); for (let i = 0; i < count; i++) { wait(1); assert.ok(t.deliver(Object.keys(room.slips).find((id) => room.slips[id].length))); } t.next(TIME.play); return view().chart?.nth; };
+  const next = (mode, on = true) => { t.act('HOST', 'TAKERS', { mode }); t.act('HOST', 'PICK', { no: 1 }); t.act('HOST', 'NUMBERS', { on }); t.go(); };
+  t.act('HOST', 'START');
+  assert.equal(play(10), null);
+  next('one'); assert.equal(play(3), null);
+  next('all'); assert.equal(play(14), 1);
+  next('one', false); assert.equal(play(2), null);
+  next('one'); play(9);
+  assert.deepEqual(room.rounds.map((r) => [r.takers, r.numbers]), [[null, true], [1, true], [null, true], [1, false], [1, true]]);
+  const { report } = view();
+  assert.deepEqual([report.mixed, report.total, report.times], [true, 38, 1.4]);
+  assert.deepEqual(report.jump, { from: 2, to: 5, gain: 6 });
+});
+
+test('依頼者が全員抜けたら、残った人に伝票を配る', () => {
   const t = table(4), { room } = t;
-  for (const no of [2, 3, 4]) t.act('HOST', 'TELLER', { no });
-  t.act('HOST', 'START'); t.play();
+  t.takers(1);
   t.here = ['P-2', 'P-3', 'P-4'];
   assert.ok(repair(room, t.here));
   for (const id of t.here) assert.ok(room.slips[id].length === 1 && t.here.includes(t.owner(room.slips[id][0].shape)));
@@ -178,7 +204,7 @@ test('形が合っていても、宛先がちがえばまちがい。予告の�
   assert.ok(t.act(owner, 'TAP', { shape, to: 1 }));
   assert.equal(room.sent, 1);
   t.next(TIME.play);
-  for (const no of [2, 3, 4]) t.act('HOST', 'TELLER', { no });
+  t.act('HOST', 'TAKERS', { mode: 'one' }); t.act('HOST', 'PICK', { no: 1 });
   t.go();
   const [first, second] = room.slips['P-1'].map((s) => s.shape);
   t.act(t.owner(second), 'TAP', { shape: second, to: 1 });
@@ -206,7 +232,7 @@ test('声を聞かずに押したときに当たるのは、2人で6回に1回�
 test('見える回は、全員に仲間の伝票が見える。そのあと、見たことのない形で声だけの5回に移る', () => {
   for (const n of [2, 4, 9]) {
     const t = table(n, 'both'), { room } = t;
-    t.act('HOST', 'TELLER', { no: 1 }); // 見える回では、伝え役の設定は使わない
+    assert.equal(t.act('HOST', 'TAKERS', { mode: 'one' }), false); // 昼は、いつも全員
     t.act('HOST', 'START'); t.play();
     assert.deepEqual([room.open, room.round], [true, 1 - OPEN_ROUNDS]);
     const view = viewFor(room, 'P-1', { here: t.here });
