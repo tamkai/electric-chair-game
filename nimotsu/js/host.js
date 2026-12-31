@@ -113,27 +113,30 @@ export function startHost({ root, connect, url = null }) {
       ${roles()}</section>`;
   }
 
-  /** だれとだれの間で届いたか。線が太いほど多い。名前は輪に並べ、順位は付けない。 */
-  function web(links) {
+  /** だれとだれの間で届いたか（線が太いほど多い）と、1人ずつの数。どちらも席の順で、順位は付けない。 */
+  function web({ links, crew }) {
     const nos = [...new Set(links.flatMap((l) => l.pair))].sort((a, b) => a - b), most = Math.max(1, ...links.map((l) => l.count));
     const at = (no) => { const a = (nos.indexOf(no) / nos.length) * 2 * Math.PI - Math.PI / 2; return [150 + 98 * Math.cos(a), 132 + 112 * Math.sin(a)]; };
     const lines = links.map(({ pair, count }) => { const [[x1, y1], [x2, y2]] = pair.map(at); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${2 + (count / most) * 10}"/>`; });
     const names = nos.map((no) => { const [cx, y] = at(no), w = 14 + [...(state.players.find((p) => p.no === no)?.name ?? '')].length * 17, x = Math.min(300 - w / 2, Math.max(w / 2, cx)); return `<rect x="${x - w / 2}" y="${y - 17}" width="${w}" height="34" rx="4"/><text x="${x}" y="${y + 6}">${name(no)}</text>`; });
-    return `<div class="web"><h2>荷物のつながり</h2><svg viewBox="0 0 300 264" role="img" aria-label="だれとだれの間で荷物が届いたか">${lines.join('')}${names.join('')}</svg><p>線が太いほど、たくさん届いた</p></div>`;
+    return `<div class="web"><h2>送った数と、もらった数</h2><svg viewBox="0 0 300 264" role="img" aria-label="だれとだれの間で荷物が届いたか">${lines.join('')}${names.join('')}</svg>
+      <table><thead><tr><th></th><th scope="col">送った</th><th scope="col">もらった</th></tr></thead><tbody>${crew.map((c) => `<tr><th scope="row">${name(c.no)}</th><td>${c.gave}</td><td>${c.got}</td></tr>`).join('')}</tbody></table>
+      <p>${blind().length ? `声だけの${blind().length}回の合計。` : ''}線が太いほど、たくさん届いた</p></div>`;
   }
 
   function ending() {
-    const { times, jump, shrunk, links, open, back } = state.report;
+    const { times, jump, shrunk, open, back } = state.report;
     if (!blind().length) {
       return `<section class="ending only"><header><h1><b>${open}個</b> 送った</h1><p>${open >= state.best ? 'この部屋の最高記録' : `この部屋の最高は ${state.best}個`}${state.rounds[0].missed ? `　まちがい ${state.rounds[0].missed}回` : ''}</p></header>
-        ${web(links)}<footer>${act('RESET', '最初に戻る', 'sub')}${act('START', 'もう一度')}</footer></section>`;
+        ${web(state.report)}<footer>${act('RESET', '最初に戻る', 'sub')}${act('START', 'もう一度')}</footer></section>`;
     }
     const first = blind()[0].score, last = blind().at(-1).score;
-    return `<section class="ending"><header><h1>${times ? `<b>${Number(times.toFixed(1))}倍</b>に伸びた` : `最高記録 <b>${best()}個</b>`}</h1><p>1回目 ${first}個、${ROUNDS}回目 ${last}個${back === null ? '' : `。最高の回は、見える回のペースの${Math.round(back * 100)}%`}</p></header>
-      <aside>${bars()}${jump ? `<p class="ask">${jump.to}回目で <b>＋${jump.gain}個</b>。<br>その前の会議で、何を変えた？</p>` : ''}</aside>
+    return `<section class="ending"><header><h1>${times ? `<b>${Number(times.toFixed(1))}倍</b>に伸びた` : `最高記録 <b>${best()}個</b>`}</h1>${jump ? `<p class="ask">${jump.to}回目で <b>＋${jump.gain}個</b>。<br>その前の会議で、何を変えた？</p>` : ''}
+        <p>1回目 ${first}個、${ROUNDS}回目 ${last}個${back === null ? '' : `。最高の回は、見える回のペースの${Math.round(back * 100)}%`}</p></header>
+      <aside>${bars()}</aside>
       <div class="shrunk"><h2>${shrunk.length ? 'この形、最後は何と呼んでいた？' : '次は、形に呼び名を付けてみる？'}</h2>
-        <ul>${shrunk.map((h) => `<li>${shape(h.shape)}<p>${sec(h.first)}<i>→</i><b>${sec(h.latest)}</b></p></li>`).join('')}</ul>${shrunk.length ? '<p>届くまでの秒数</p>' : ''}</div>
-      ${web(links)}
+        ${shrunk.length ? `<ul>${shrunk.map((h) => `<li>${shape(h.shape)}<p>${sec(h.first)}<i>→</i><b>${sec(h.latest)}</b></p></li>`).join('')}</ul><p>届くまでの秒数</p>` : ''}</div>
+      ${web(state.report)}
       <footer>${act('RESET', '最初に戻る', 'sub')}${act('START', '新しい形でもう一度')}</footer></section>`;
   }
 

@@ -225,6 +225,10 @@ test('見える回は、全員に仲間の伝票が見える。そのあと、�
     const { report } = viewFor(room, 'HOST', { here: t.here });
     assert.deepEqual([report.open, report.back, report.times], [20, 10 / (20 * TIME.play / TIME.open), 5]);
     assert.equal(report.links.reduce((sum, l) => sum + l.count, 0), 30); // つながりは、声だけの回で数える
+    assert.deepEqual(report.crew.map((c) => c.no), t.here.map((id) => room.players[id].no)); // 席の順のまま
+    assert.deepEqual(report.crew.map((c) => c.got), t.here.map((id) => (id === 'P-2' ? 30 : 0)));
+    assert.equal(report.crew.reduce((sum, c) => sum + c.gave, 0), 30);
+    assert.equal(report.crew[1].gave, 0); // 頼むだけだった人は、送った数が0
   }
 });
 

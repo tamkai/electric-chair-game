@@ -265,12 +265,17 @@ export function report(room) {
   for (let i = 1; i < s.length; i++) if (s[i] - s[i - 1] > (jump?.gain ?? 0)) jump = { to: i + 1, gain: s[i] - s[i - 1] };
   const shrunk = history(room).filter((h) => h.count >= 2 && h.latest < h.first)
     .sort((a, b) => (b.first - b.latest) - (a.first - a.latest)).slice(0, 3);
-  // だれとだれの間で届いたか。向きは分けない。人を比べる数字は出さない
+  // 声だけの回で届いた分だけを数える。見える回だけで遊んだときは、その回を数える
+  const counted = room.log.filter((l) => l.round > 0 || !s.length);
+  // 1人ずつの、送った数と送ってもらった数。番号順（席の順）のままで、順位は付けない。log の from は頼んだ人、to は棚から送った人
+  const crew = Object.values(room.players).map((p) => p.no).sort((a, b) => a - b)
+    .map((no) => ({ no, gave: counted.filter((l) => l.to === no).length, got: counted.filter((l) => l.from === no).length }));
+  // だれとだれの間で届いたか。向きは分けない
   const links = {};
-  for (const { from, to } of room.log.filter((l) => l.round > 0 || !s.length)) { const key = [from, to].sort((a, b) => a - b).join('-'); links[key] = (links[key] ?? 0) + 1; }
+  for (const { from, to } of counted) { const key = [from, to].sort((a, b) => a - b).join('-'); links[key] = (links[key] ?? 0) + 1; }
   const lines = Object.entries(links).map(([key, count]) => ({ pair: key.split('-').map(Number), count }));
   // back は、見える回とくらべて何割まで取り戻したか。長さがちがうので、同じ時間あたりでくらべる
-  return { links: lines, open: seen?.score ?? null, back: seen?.pace > 0 && s.length ? Math.max(...s) / seen.pace : null, times: s[0] > 0 && s.at(-1) > s[0] ? s.at(-1) / s[0] : null, jump, shrunk };
+  return { links: lines, crew, open: seen?.score ?? null, back: seen?.pace > 0 && s.length ? Math.max(...s) / seen.pace : null, times: s[0] > 0 && s.at(-1) > s[0] ? s.at(-1) / s[0] : null, jump, shrunk };
 }
 
 function mix(list) {
