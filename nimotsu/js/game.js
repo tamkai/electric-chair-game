@@ -4,7 +4,7 @@
  * 自分のスマホに出る伝票の形は、いつもほかの人の棚にある。声で伝えて、持っている人に送り出してもらう。
  * 送るときは、形と一緒に「だれの荷物か」も選ぶ。声を聞かずに押しても、まず当たらないようにするため。
  * 伝票は全員に配るのが初めの形。チームで話して、伝え役だけに集めることもできる。
- * その前に、仲間の伝票が全部見えていて、各自がひとりでさばく「見える回」を2回おける。見える回だけは、個人の成績を出す。
+ * その前に、仲間の伝票が全部見えていて、各自がひとりでさばく「見える回」を2回おける。間でコツを教え合い、1人ずつの数の変化を見る。
  * 90秒の配達と60秒の作戦会議を5回。形は最後まで同じなので、チームの呼び名が育つほど速くなる。
  */
 import { SHAPES } from './shapes.js';
@@ -13,8 +13,8 @@ export const MIN_PLAYERS = 2, MAX_PLAYERS = 9, MAX_NAME = 10;
 export const ROUNDS = 5;        // 見えない回の数
 export const OPEN_ROUNDS = 2;   // その前におく、見える回の数。「見える回だけ」で遊ぶときは1回
 export const COURSES = ['both', 'blind', 'open']; // 見える回から見えない回へ / 見えない回だけ / 見える回だけ
-/** 秒。open は見える回、play は声だけの回の長さ。rest は見える回どうしの間。変えると、画面の説明と換算もついてくる。 */
-export const TIME = { ready: 4, first: 9, open: 60, play: 90, rest: 20, meet: 60, more: 30 };
+/** 秒。open は見える回、play は声だけの回の長さ。rest は見える回どうしの間で、コツを教え合う時間。変えると、画面の説明と換算もついてくる。 */
+export const TIME = { ready: 4, first: 9, open: 60, play: 90, rest: 60, meet: 60, more: 30 };
 export const LOCK = 2;          // まちがえたあと、棚が使えない秒数
 export const SKIP_AFTER = 25;   // これだけ伝わらなければ、後まわしにできる
 export const MAX_SLIPS = 4;     // 1人の手元の伝票の上限（いま伝える1枚と、次の予告）
@@ -42,7 +42,7 @@ export const newRoom = () => ({
   locks: {},       // id -> 棚が使えるようになる時刻
   sent: 0, missed: 0,
   log: [],         // 届いた記録 { shape, sec, round, from, to }
-  rounds: [],      // 終わった回 { sent, missed, score, sec, tellers, open, pace }。tellers は伝え役の人数、全員なら null。pace は声だけの回と同じ長さなら何個か
+  rounds: [],      // 終わった回 { sent, missed, score, sec, tellers, open, pace, gave }。gave は見える回だけで、番号 -> 送った数。tellers は伝え役の人数、全員なら null。pace は声だけの回と同じ長さなら何個か
   last: null, seq: 0, usedAt: 0,
 });
 
@@ -130,7 +130,8 @@ function advance(room, here) {
   if (room.phase === 'MEET') return enough(here) && begin(room, here);
   const done = room.log.filter((l) => l.round === room.round);
   const playing = here.filter((id) => room.shelves[id]), telling = tellers(room, playing).length;
-  room.rounds.push({ sent: room.sent, missed: room.missed, score: score(room), sec: average(done), tellers: telling < playing.length ? telling : null, open: room.open, pace: score(room) * (room.open ? TIME.play / TIME.open : 1) });
+  room.rounds.push({ sent: room.sent, missed: room.missed, score: score(room), sec: average(done), tellers: telling < playing.length ? telling : null, open: room.open, pace: score(room) * (room.open ? TIME.play / TIME.open : 1),
+    gave: room.open ? Object.fromEntries(race(room).map((c) => [c.no, c.gave])) : null });
   if (room.open) room.best = Math.max(room.best, score(room));
   const over = room.open ? room.course === 'open' : room.round >= ROUNDS;
   Object.assign(room, { phase: over ? 'REPORT' : 'MEET', endsAt: over ? 0 : now() + (openLeft(room) ? TIME.rest : TIME.meet), slips: {}, last: null });
@@ -273,6 +274,10 @@ export const history = (room) => room.pool.map((shape) => {
 const tally = (room, log) => Object.values(room.players).map((p) => p.no).sort((a, b) => a - b)
   .map((no) => ({ no, gave: log.filter((l) => l.to === no).length, got: log.filter((l) => l.from === no).length }));
 
+/** 見える回の、1人ずつの送った数（席の順）。棚のない途中参加の人は入れない。 */
+const race = (room) => tally(room, room.log.filter((l) => l.round === room.round))
+  .filter((c) => Object.entries(room.players).some(([id, p]) => p.no === c.no && room.shelves[id])).map(({ no, gave }) => ({ no, gave }));
+
 /** 最後の振り返り。答えは言わず、伸びた事実だけを出す。 */
 export function report(room) {
   const s = room.rounds.filter((r) => !r.open).map((r) => r.score), seen = room.rounds.filter((r) => r.open).sort((a, b) => b.score - a.score)[0];
@@ -308,8 +313,8 @@ export function viewFor(room, who, { here }) {
     players: Object.entries(players).map(([id, p]) => ({ ...p, online: here.includes(id), teller: !room.quiet.includes(id) })).filter((p) => p.online || phase !== 'LOBBY').sort((a, b) => a.no - b.no),
     // 一度も届いていない形は、会議でも伏せておく
     shapes: phase === 'MEET' && !room.open ? history(room).map((h) => (h.count ? h : { shape: null, count: 0 })) : null,
-    // 見える回のあいだだけの、個人の成績。声だけの回に入ったら出さない
-    race: room.open && ['PLAY', 'MEET'].includes(phase) ? tally(room, room.log.filter((l) => l.round === round)).filter((c) => room.shelves[Object.keys(players).find((id) => players[id].no === c.no)]).map(({ no, gave }) => ({ no, gave })) : null,
+    // 見える回のあいだだけの、1人ずつの数。before は1つ前の見える回の数。声だけの回に入ったら出さない
+    race: room.open && ['PLAY', 'MEET'].includes(phase) ? race(room).map((c) => ({ ...c, before: room.course === 'both' ? rounds[round + OPEN_ROUNDS - 2]?.gave[c.no] ?? null : null })) : null,
     openLeft: openLeft(room),
     report: phase === 'REPORT' ? report(room) : null,
     me: me ? { no: me.no, name: me.name, shelf: room.shelves[who] ?? null, teller: !room.quiet.includes(who), slips: room.open ? [] : (room.slips[who] ?? []).map((s) => s.shape), age: room.slips[who]?.[0] ? t - room.slips[who][0].at : 0,

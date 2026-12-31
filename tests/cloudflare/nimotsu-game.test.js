@@ -215,11 +215,14 @@ test('見える回は、全員に仲間の伝票が見える。そのあと、�
     t.next(TIME.open);
     assert.equal(room.phase, 'MEET');
     assert.equal(race().reduce((sum, c) => sum + c.gave, 0), 20);
+    assert.ok(race().every((c) => c.before === null));
+    const before = race().map((c) => c.gave);
     for (let k = 2; k <= OPEN_ROUNDS; k++) { // 見える回どうしは、同じ棚でもう1回。個人の成績は回ごとに数え直す
       t.next(TIME.rest); t.next(TIME.ready);
       assert.deepEqual([room.phase, room.open, room.round], ['PLAY', true, k - OPEN_ROUNDS]);
       assert.deepEqual(room.shelves, shelves);
       assert.ok(race().every((c) => c.gave === 0));
+      assert.deepEqual(race().map((c) => c.before), before); // 前の回の自分の数とくらべられる
       for (let i = 0; i < 10; i++) t.deliver(`P-${1 + (i % n)}`);
       t.next(TIME.open);
     }

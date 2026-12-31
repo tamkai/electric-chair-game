@@ -95,14 +95,15 @@ ul, ol { list-style: none; padding: 0; }
 .pop.miss { color: var(--red); font-size: 1.2em; }
 .pop.miss b { font-family: var(--display); font-weight: 400; font-size: 1.6em; }
 @keyframes drop { from { transform: translateY(-1.5em) rotate(-4deg); opacity: 0; } }
-.race { align-self: center; }
-.race p { font-size: 1.1em; margin-top: 0.4em; }
-.solo { display: grid; grid-template-columns: fit-content(7em) minmax(0, 1fr) auto; gap: 0.15em 0.7em; align-items: center; }
-.solo li { display: contents; }
-.solo span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.solo i { height: 0.85em; width: calc(var(--w) * 100%); background: var(--ink); border-radius: 0 0.2em 0.2em 0; }
-.solo b { font-family: var(--display); font-weight: 400; font-size: 1.2em; line-height: 1.35; text-align: right; }
-.solo .top i { background: var(--red); }
+.each { display: grid; grid-template-columns: fit-content(7em) minmax(0, 1fr) auto; gap: 0.15em 0.8em; align-items: center; }
+.each.once { grid-template-columns: fit-content(9em) auto; justify-content: start; column-gap: 2em; }
+.each li { display: contents; }
+.each span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.each b { grid-column: 3; font-family: var(--display); font-weight: 400; font-size: 1.2em; line-height: 1.35; text-align: right; white-space: nowrap; }
+.once b { grid-column: 2; }
+.host .each b small { margin: 0 0.3em; font-size: 0.7em; }
+.each i { display: block; height: 0.45em; width: calc(var(--w) * 100%); background: var(--paper); }
+.each i + i { background: var(--ink); margin-top: 0.12em; }
 .belt { grid-column: 1 / -1; margin: 0 -1.6em; padding: 0 1.6em; height: 7em; border-bottom: 0.9em solid var(--dark); display: flex; flex-wrap: wrap-reverse; align-content: flex-start; gap: 0.15em; }
 .belt i { width: 1.75em; height: 1.6em; background: linear-gradient(90deg, transparent 42%, #f6e0bd 42% 58%, transparent 58%) var(--kraft); }
 

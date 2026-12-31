@@ -67,13 +67,13 @@ export function startPlayer({ root, connect }) {
     if (phase === 'REPORT') return say('おつかれさま！', '大きい画面で、みんなの伸びを見てみましょう。');
     if (!me.shelf) return say('次の配達から参加できます', '少し待っていてください。');
     if (phase === 'READY') return say('<b class="big" data-clock></b>', state.open ? '仲間がほしい形が見える。<br>棚にあったら、その人へはじく。' : me.teller ? '画面は見せない。声で伝える。' : 'あなたは聞くだけ。伝票はありません。');
-    if (phase === 'MEET' && state.open && state.openLeft) return `<div class="mine"><h1>${mine(me)}個 送った</h1><p>あなたの棚。次もこの形が並びます。</p>${shelf(me, false)}</div>`;
-    if (phase === 'MEET' && state.open) return say(`${mine(me)}個 送った`, `次からは、仲間の伝票が見えない。<br>使えるのは声だけ。`, `<p class="role">次は<b>${me.teller ? '伝票あり' : '聞くだけ'}</b></p>`);
+    if (phase === 'MEET' && state.open && state.openLeft) return `<div class="mine"><h1>${mine(me).gave}個 送った</h1><p>やり方を、みんなで教え合おう。<br>次も、この棚です。</p>${shelf(me, false)}</div>`;
+    if (phase === 'MEET' && state.open) return say(mine(me).before === null ? `${mine(me).gave}個 送った` : `${mine(me).before} → ${mine(me).gave}個`, `次からは、仲間の伝票が見えない。<br>使えるのは声だけ。`, `<p class="role">次は<b>${me.teller ? '伝票あり' : '聞くだけ'}</b></p>`);
     if (phase === 'MEET') return `<div class="mine"><h1>作戦会議</h1><p>あなたの棚。次もこの形が並びます。</p><p class="role">次は<b>${me.teller ? '伝票あり' : '聞くだけ'}</b></p>${shelf(me, false)}</div>`;
     return say('次の配達から参加できます', '少し待っていてください。');
   }
 
-  const mine = (me) => state.race?.find((c) => c.no === me.no)?.gave ?? 0;
+  const mine = (me) => state.race?.find((c) => c.no === me.no) ?? { gave: 0, before: null };
 
   /** 名前を、自分から時計回りの席順に置く。両どなりが手前の左右、向かいの人が奥になる。 */
   function targets(me) {
@@ -86,7 +86,7 @@ export function startPlayer({ root, connect }) {
   function play(me) {
     if (state.open) {
       const text = me.lock ? `ちがう荷物！ ${LOCK}秒待って` : flash?.text ?? (picked !== null && me.targets.length > 1 ? 'だれの荷物？' : 'あなたの棚　同じ形の人へはじく');
-      return `<section class="open"><header><b>仲間がほしい形</b><small>${mine(me)}個 送った</small><span data-clock></span></header>${targets(me)}</section>
+      return `<section class="open"><header><b>仲間がほしい形</b><small>${mine(me).before === null ? '' : `1回目 ${mine(me).before}　いま `}${mine(me).gave}個</small><span data-clock></span></header>${targets(me)}</section>
         <section class="mine ${me.lock ? 'locked' : ''}"><h2>${text}</h2>${shelf(me, true)}</section>`;
     }
     const got = flash?.kind === 'got', late = me.age + (performance.now() - at) / 1000 >= SKIP_AFTER;
