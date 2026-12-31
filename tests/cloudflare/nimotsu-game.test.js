@@ -296,3 +296,27 @@ test('注文の枠を2つにすると、3〜5人の見える回だけ2つにな�
     assert.ok(Object.values(room.slips).every((s) => s.length === 1)); // 声だけの回は変えない
   }
 });
+
+test('グラフの線は、最後がチームの合計と同じ。くらべるのは同じ種類の1つ前の回だけで、スマホには送らない', () => {
+  const t = table(4, 'both'), { room } = t, view = (id = 'HOST') => viewFor(room, id, { here: t.here });
+  const play = (count) => {
+    while (room.phase !== 'PLAY') t.next(TIME.more + TIME.rest);
+    for (let i = 0; i < count; i++) { wait(2); assert.ok(t.deliver(`P-${(i % 4) + 1}`)); }
+    const [from, to] = ['P-1', 'P-2'], wrong = room.shelves[from].find((s) => !Object.values(room.slips).flat().some((o) => o.shape === s));
+    wait(LOCK); wait(2);
+    if (wrong) assert.ok(t.act(from, 'TAP', { shape: wrong, to: room.players[to].no }));
+    const live = view();
+    assert.equal(live.chart.now.at(-1)[1], live.score);
+    assert.ok(live.chart.now.every(([at], i, all) => at >= (all[i - 1]?.[0] ?? 0) && at <= live.chart.length));
+    assert.equal(view('P-1').chart, null);
+    t.next(TIME.play);
+    assert.equal(room.phase, 'MEET');
+    assert.deepEqual(view().chart.now, live.chart.now); // 終わっても線は残る
+    return view().chart;
+  };
+  t.act('HOST', 'START');
+  const seen = [play(3), play(5)], voice = [play(2), play(4)];
+  assert.deepEqual([seen[0].length, voice[0].length], [TIME.open, TIME.play]);
+  assert.deepEqual([seen[0].before, seen[1].before], [null, seen[0].now]);
+  assert.deepEqual([voice[0].before, voice[1].before], [null, voice[0].now]);
+});

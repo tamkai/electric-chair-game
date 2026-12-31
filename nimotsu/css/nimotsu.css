@@ -80,21 +80,38 @@ ul, ol { list-style: none; padding: 0; }
 .ready { display: grid; place-content: center; text-align: center; font-size: 1.5em; }
 .ready strong { font-size: 9em; line-height: 1.1; }
 
-.host .play { padding: 1.2em 1.6em 0; display: grid; grid-template: auto minmax(0, 1fr) auto / 1.1fr 1fr; gap: 0 2em; }
-.play header { z-index: 1; grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; font-family: var(--display); font-size: 1.3em; }
-.play header b { font-weight: 400; }
+.host .play { padding: 0.9em 1.6em 1.2em; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 0.6em; }
+.play header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; font-family: var(--display); }
+.play header > b { word-break: keep-all; font-weight: 400; font-size: 1.4em; }
+.play .time { justify-self: end; }
+.play .time i { font-size: 1.35em; }
 [data-hurry] .time { color: var(--red); }
-.tally { align-self: center; text-align: center; }
-.tally { white-space: nowrap; }
-.tally strong { font-size: min(9.5em, 46cqh); line-height: 1; font-variant-numeric: tabular-nums; }
-.tally span { font-family: var(--display); font-weight: 400; font-size: 2em; }
-.tally p { font-size: 1.3em; }
-.pop { align-self: center; justify-self: center; width: 15em; height: min(15.5em, 100%); display: grid; justify-items: center; align-content: center; gap: 0.6em; text-align: center; }
-.pop .shape { width: 9em; height: 9em; }
-.pop.sent { background: var(--paper); animation: drop 0.25s ease-out; }
-.pop.miss { color: var(--red); font-size: 1.2em; }
-.pop.miss b { font-family: var(--display); font-weight: 400; font-size: 1.6em; }
-@keyframes drop { from { transform: translateY(-1.5em) rotate(-4deg); opacity: 0; } }
+.tally { text-align: center; white-space: nowrap; line-height: 1.2; }
+.tally strong { font-size: 5.6em; line-height: 1; font-variant-numeric: tabular-nums; }
+.tally span { font-size: 1.8em; }
+.tally p { font-family: 'Zen Kaku Gothic New', sans-serif; font-size: 1.15em; }
+
+/* 時間とともに伸びるグラフ */
+.chart { background: var(--paper); padding: 1.4em 5.6em 0.5em 1.2em; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); min-height: 0; height: 100%; }
+.plot { position: relative; min-height: 0; border-bottom: 2px solid var(--ink); }
+.plot > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.plot > svg path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.plot > svg .now { stroke: var(--ink); stroke-width: 0.33em; }
+.plot > svg .before { stroke: var(--kraft); stroke-width: 0.22em; }
+.level { position: absolute; left: 0; right: 0; border-top: 1px solid #e6dfd0; }
+.host .level small { position: absolute; left: 0; top: 0.1em; font-style: normal; font-size: 0.75em; color: #6b6354; }
+.chart figcaption { position: relative; height: 1.6em; font-size: 0.8em; color: #6b6354; }
+.chart figcaption span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.chart figcaption span:first-child { transform: none; }
+.tag { position: absolute; left: calc(100% + 0.7em); transform: translateY(-50%); line-height: 1.15; font-size: 0.95em; white-space: nowrap; color: #6b6354; }
+.tag b { display: block; font-family: var(--display); font-weight: 400; font-size: 1.25em; }
+.head { position: absolute; width: 0; height: 0; z-index: 1; }
+.head::after { content: ''; position: absolute; width: 1em; height: 1em; margin: -0.5em; border-radius: 50%; background: var(--red); border: 3px solid #fff; }
+.parcel { position: absolute; right: 0.7em; bottom: 0.7em; width: 4.4em; height: 4.4em; padding: 0.5em; background: var(--kraft); border-radius: 0.2em; animation: drop 0.25s ease-out; }
+.wrong { position: absolute; right: 0.7em; bottom: 0.7em; white-space: nowrap; background: var(--red); color: #fff; padding: 0.3em 0.7em; border-radius: 0.2em; }
+.high .parcel, .high .wrong { bottom: auto; top: 0.8em; right: auto; left: 0.5em; }
+@keyframes drop { from { transform: translateY(-1em) rotate(-4deg); opacity: 0; } }
+
 .each { display: grid; grid-template-columns: fit-content(7em) minmax(0, 1fr) auto; gap: 0.15em 0.8em; align-items: center; }
 .each.once { grid-template-columns: fit-content(9em) auto; justify-content: start; column-gap: 2em; }
 .each li { display: contents; }
@@ -104,8 +121,6 @@ ul, ol { list-style: none; padding: 0; }
 .host .each b small { margin: 0 0.3em; font-size: 0.7em; }
 .each i { display: block; height: 0.45em; width: calc(var(--w) * 100%); background: var(--paper); }
 .each i + i { background: var(--ink); margin-top: 0.12em; }
-.belt { grid-column: 1 / -1; margin: 0 -1.6em; padding: 0 1.6em; height: 7em; border-bottom: 0.9em solid var(--dark); display: flex; flex-wrap: wrap-reverse; align-content: flex-start; gap: 0.15em; }
-.belt i { width: 1.75em; height: 1.6em; background: linear-gradient(90deg, transparent 42%, #f6e0bd 42% 58%, transparent 58%) var(--kraft); }
 
 .bars { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0.55em; height: 12em; }
 .bars li { display: grid; grid-template-rows: 1fr auto; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: end; text-align: center; min-height: 0; min-width: 0; }
@@ -120,15 +135,18 @@ ul, ol { list-style: none; padding: 0; }
 .six b { font-size: 1.15em; }
 .six span small { font-size: 0.68em; line-height: 2; min-height: 2em; }
 
-.host .meet { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1.9fr); gap: 0.8em 1.8em; padding-block: 1.2em; }
+.host .meet { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1.02fr); gap: 0.8em 1.4em; padding-block: 1.2em; }
 @container (min-aspect-ratio: 1/1) {
-  .host .rest { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1.25fr); }
+  .host .rest { grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr) minmax(0, 1.6fr); }
   .rest aside { grid-row: 2 / -1; }
   .meet.rest .roles { grid-column: 2; display: block; }
   .meet.rest .roles h2 { margin-bottom: 0.4em; }
   .meet.rest .roles h2 small, .meet.rest .roles h2 .btn { display: inline-block; margin-left: 0.7em; }
-  .host .rest .next { padding: 1em 1.3em; }
-  .host .rest .next h2 { font-size: 1.9em; }
+  .host .rest .next { padding: 0.8em 1.2em; gap: 0.3em; }
+  .host .rest .next h2 { font-size: 1.35em; }
+  .meet:not(.rest) aside { grid-template-rows: auto minmax(0, 13em) auto; min-height: 0; gap: 0.6em; }
+  .trends { font-size: 0.8em; }
+  .trends .bars { height: 100%; }
 }
 .meet header { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.8em; }
 .meet header .time { margin-right: auto; }
@@ -137,6 +155,17 @@ ul, ol { list-style: none; padding: 0; }
 .meet aside > h2 { font-size: 1.6em; }
 .meet aside > h2 small { display: block; font-size: 0.6em; }
 .meet aside { display: grid; align-content: start; gap: 0.8em; }
+.meet .lines { min-height: 0; }
+.meet .chart { padding: 0.35em 1.4em 0.1em 0.8em; grid-template-rows: auto minmax(0, 1fr) auto; }
+.meet .chart ul { display: flex; flex-wrap: wrap; gap: 0 1.2em; font-size: 0.8em; white-space: nowrap; }
+.meet .chart li::before { content: ''; display: inline-block; width: 1.5em; height: 0.3em; margin-right: 0.4em; vertical-align: middle; background: var(--ink); }
+.meet .chart li.before::before { background: var(--kraft); }
+.meet .chart li b { margin-left: 0.4em; font-family: var(--display); font-weight: 400; }
+.meet .chart figcaption { font-size: 0.65em; }
+.meet .chart .level small { font-size: 0.65em; }
+.trends { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1em; min-height: 0; }
+.meet .plot > svg .now { stroke-width: 0.24em; }
+.meet .plot > svg .before { stroke-width: 0.16em; }
 .known { background: var(--paper); padding: 1em 1.2em; display: grid; grid-template-rows: auto 1fr auto; gap: 0.6em; min-height: 0; }
 .known ul { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 0.5em 0.6em; min-height: 0; }
 .known li { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; min-height: 0; }
@@ -181,17 +210,21 @@ ul, ol { list-style: none; padding: 0; }
   .host .view { font-size: min(3.2cqw, 2.1cqh); }
   .host .lobby { grid-template: 'intro' auto 'join' auto 'roles' auto 'go' auto / minmax(0, 1fr); gap: 0.5em; align-content: space-evenly; }
   .go { justify-items: center; }
-  .host .play { grid-template: auto 1fr 1fr auto / 1fr; }
-  .tally strong { font-size: 9em; }
   .host .meet { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); }
   .host .ending { grid-template: 'head' auto 'bars' auto 'names' auto 'web' minmax(0, 1fr) 'foot' auto / minmax(0, 1fr); }
   .ending .bars { height: 8em; }
   .ending header { grid-template-columns: 1fr; }
   .ending .ask { order: 1; }
   .ending .ask br { display: none; }
-  .meet .bars { height: 9em; }
+  .trends .chart { height: 9em; }
+  .meet header { font-size: 0.82em; }
+  .meet header h1 { white-space: nowrap; }
+  .trends .bars { font-size: 0.85em; height: 10.6em; }
+  .rest .each { font-size: 0.82em; }
   .qr { width: 9em; }
-  .host .play { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .host .rest { grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+  .host .rest .next { padding: 0.8em 1.3em; gap: 0.4em; }
+  .host .rest .next h2 { font-size: 1.5em; }
 }
 
 /* --- スマホ --- */

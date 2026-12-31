@@ -42,6 +42,8 @@ export const newRoom = () => ({
   past: {},        // id -> 直前に伝えた形（続けて同じ形を出さない）
   locks: {},       // id -> 棚が使えるようになる時刻
   sent: 0, missed: 0,
+  starts: {},      // 回ごとの、配達を始めた時刻
+  slipups: [],     // まちがいの記録 { round, when }。だれのまちがいかは残さない
   log: [],         // 届いた記録 { shape, sec, round, from, to }
   rounds: [],      // 終わった回 { sent, missed, score, sec, tellers, open, pace, gave }。gave は見える回だけで、番号 -> 送った数。tellers は伝え役の人数、全員なら null。pace は声だけの回と同じ長さなら何個か
   last: null, seq: 0, usedAt: 0,
@@ -130,6 +132,7 @@ function advance(room, here) {
   if (!['READY', 'PLAY', 'MEET'].includes(room.phase) || now() < room.endsAt) return false;
   if (room.phase === 'READY') {
     Object.assign(room, { phase: 'PLAY', endsAt: now() + (room.open ? TIME.open : TIME.play) });
+    room.starts[room.round] = now();
     return repair(room, here), true;
   }
   if (room.phase === 'MEET') return enough(here) && begin(room, here);
@@ -262,6 +265,7 @@ function tap(room, who, { shape, to }, here) {
     return true;
   }
   room.missed++;
+  room.slipups.push({ round: room.round, when: now() });
   room.locks[who] = now() + LOCK;
   room.last = { seq: ++room.seq, type: 'miss', to: no };
   return true;
@@ -288,6 +292,20 @@ export const history = (room) => room.pool.map((shape) => {
 /** 1人ずつの、送った数と送ってもらった数。番号順（席の順）。log の from は頼んだ人、to は棚から送った人。 */
 const tally = (room, log) => Object.values(room.players).map((p) => p.no).sort((a, b) => a - b)
   .map((no) => ({ no, gave: log.filter((l) => l.to === no).length, got: log.filter((l) => l.from === no).length }));
+
+/** その回の、チームの合計の動き [[始まってからの秒, 個数], …]。 */
+function curve(room, round) {
+  const at = (list, d) => list.filter((e) => e.round === round).map((e) => [e.when, d]);
+  let sum = 0;
+  return [...at(room.log, 1), ...at(room.slipups, -1)].sort((a, b) => a[0] - b[0])
+    .map(([when, d]) => [Math.max(0, Math.round((when - room.starts[round]) * 10) / 10), Math.max(0, sum += d)]);
+}
+
+/** 親機の、時間とともに伸びるグラフ。くらべるのは1つ前の回で、見える回と声だけの回はくらべない。 */
+function chart(room) {
+  const { round, open } = room, first = open ? room.course === 'open' || round === 1 - OPEN_ROUNDS : round === 1;
+  return { length: open ? TIME.open : TIME.play, now: curve(room, round), before: first ? null : curve(room, round - 1) };
+}
 
 /** 見える回の、1人ずつの送った数（席の順）。棚のない途中参加の人は入れない。 */
 const race = (room) => tally(room, room.log.filter((l) => l.round === room.round))
@@ -330,6 +348,7 @@ export function viewFor(room, who, { here }) {
     shapes: phase === 'MEET' && !room.open ? history(room).map((h) => (h.count ? h : { shape: null, count: 0 })) : null,
     // 見える回のあいだだけの、1人ずつの数。before は1つ前の見える回の数。声だけの回に入ったら出さない
     race: room.open && ['PLAY', 'MEET'].includes(phase) ? race(room).map((c) => ({ ...c, before: room.course === 'both' ? rounds[round + OPEN_ROUNDS - 2]?.gave[c.no] ?? null : null })) : null,
+    chart: !me && ['PLAY', 'MEET'].includes(phase) ? chart(room) : null,
     openLeft: openLeft(room),
     report: phase === 'REPORT' ? report(room) : null,
     me: me ? { no: me.no, name: me.name, shelf: room.shelves[who] ?? null, teller: !room.quiet.includes(who), slips: room.open ? [] : (room.slips[who] ?? []).map((s) => s.shape), age: room.slips[who]?.[0] ? t - room.slips[who][0].at : 0,
