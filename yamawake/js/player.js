@@ -1,22 +1,22 @@
 /** スマホの操作画面。 */
 import { saveName, savedName } from '../static/framework/kit/room.js';
 import { esc, renderForm } from '../static/framework/kit/ui.js';
-import { MAX_NAME, MAX_PLAYERS } from './game.js';
+import { MAX_HOLD, MAX_NAME, MAX_PLAYERS } from './game.js';
 
 export function startPlayer({ root, connect }) {
   root.innerHTML = '<div class="panel" aria-live="polite"><h1>つないでいます…</h1></div>';
   const [panel] = root.children;
   const vibrate = (pattern) => navigator.vibrate?.(pattern);
-  let state = null, last = '', editing = false, open = null;
+  let state = null, last = '', editing = false, step = null, take = null;
 
   const net = connect({
     onState(next) {
       state = next;
-      const key = `${state.phase}:${state.round}:${state.talk}`;
+      const key = `${state.phase}:${state.round}:${state.turn}:${state.offer?.to}`;
       if (key !== last) {
         editing = false;
-        open = null;
-        if (['TALK', 'VOTE'].includes(state.phase)) vibrate(80);
+        step = take = null;
+        if (state.phase === 'LOOK' || (state.offer ? state.offer.to : state.now) === state.me?.no) vibrate(80);
         root.scrollTop = 0;
       }
       last = key;
@@ -40,47 +40,44 @@ export function startPlayer({ root, connect }) {
     }
     if (state.phase === 'LOBBY') return editing ? nameForm('決定') : say(`${esc(me.name)}、参加完了！`, '全員そろったら、大きい画面で始めます。', button('edit', '名前を変える', 'link'));
     if (!me.seated) return say('次の回から参加です', 'いまは、大きい画面で見守ってください。');
-    return { TALK: talking, VOTE: voting, REVEAL: () => say('大きい画面を見て！', `あなたは「${state.me.vote ? '賛成' : state.me.vote === false ? '反対' : '投票なし'}」`), RESULT: result }[state.phase](me);
+    if (state.phase === 'REVEAL') return say('せーの！', '大きい画面を見て！') + secrets();
+    if (state.phase === 'LOOK') return `${say('あなたが知っている秘密', '画面は見せないで。言うか、黙るか、ウソをつくかは自由。')}${secrets()}${belongings()}${me.done ? '<p>ほかの人を待っています。</p>' : button('ready', '見た！')}`;
+    return action() + belongings() + secrets();
   }
 
-  const chairing = () => state.chair === state.me.no;
-  const where = (item) => (item.to === null ? '未定' : item.to === state.me.no ? `あなた${item.by ? `<small>${name(item.by)}のすすめ</small>` : ''}` : name(item.to));
-  const total = (label) => `<p class="total">${label}<b>${state.me.sum}</b></p>`;
+  const mineAre = () => state.items.flatMap((item, i) => (item.at === state.me.no ? [i] : []));
+  const count = (no) => state.items.filter((item) => item.at === no).length;
+  const label = (i) => `<i>${state.items[i].icon}</i><span>${state.items[i].name}</span>`;
 
-  function talking() {
-    const ready = state.items.every((item) => item.sunk || item.to !== null);
-    const rows = state.items.map((item, i) => {
-      if (item.sunk) return '';
-      const can = chairing() || item.to === null || item.to === state.me.no;
-      const body = `<i>${item.icon}</i><span><b>${item.name}</b>${item.next ? '<em>次に沈む</em>' : ''}</span><strong style="--w:${state.me.worth[i]}">${state.me.worth[i]}</strong><span class="to">${where(item)}</span>`;
-      return `<li class="${item.to === state.me.no ? 'own' : ''}"><button type="button" class="row" data-item="${i}" aria-expanded="${open === i}" ${can ? '' : 'disabled'}>${body}</button>${can && open === i ? choices(item) : ''}</li>`;
-    }).join('');
-    return `${chairing() ? say('あなたが議長', 'お宝を押して、ほかの人に分けてください。あなたの分は、だれかがすすめてくれるのを待つだけ。')
-      : say(`議長は${name(state.chair)}`, '議長と話して、分け方を動かそう。議長の分は、あなたからすすめられます。')}
-      <p class="bind">自分のほしい物は、自分から言えない。聞かれたら答えていい。ウソでもいい。</p>
-      <div class="legend"><span>お宝</span><span>あなたの値打ち</span><span>行き先</span></div><ul class="rows">${rows}</ul>
-      <div class="dock">${total('いまの案だと、あなたは')}${chairing() ? button('call', ready ? 'この案で採決する' : 'まだ行き先のないお宝があります', 'main', ready ? '' : 'disabled') : ''}</div>`;
+  function secrets() {
+    const { hit, dud } = state.me.knows;
+    return `<section class="secrets"><h2>あなただけが知っている</h2><ul><li><i>${state.items[hit.item].icon}</i><span><b>${name(hit.no)}</b>の<em class="badge">当たり</em>は、${state.items[hit.item].name}</span></li>
+      <li><i>${state.items[dud.item].icon}</i><span><b>${name(dud.no)}</b>の<em class="badge dud">ドボン</em>は、${state.items[dud.item].name}</span></li></ul>
+      <p>あなたの当たりとドボンは、ほかの2人が1つずつ知っています。</p></section>`;
   }
 
-  function choices(item) {
-    if (!chairing()) return `<div class="choices">${button('offer', `議長の${name(state.chair)}にすすめる`)}</div>`;
-    const others = state.players.filter((p) => p.seated && p.no !== state.me.no);
-    return `<div class="choices">${others.map((p) => `<button type="button" class="btn btn-sub" data-to="${p.no}" aria-pressed="${item.to === p.no}">${esc(p.name)}</button>`).join('')}${item.to === null ? '' : button('back', '未定に戻す', 'link')}</div>`;
-  }
+  const belongings = () => `<section class="mine"><h2>あなたの持ち物</h2><ul>${mineAre().map((i) => `<li>${label(i)}</li>`).join('')}</ul></section>`;
 
-  const got = () => state.items.flatMap((item, i) => (item.to === state.me.no && !item.sunk ? [`<li><i>${item.icon}</i>${item.name}<b>${state.me.worth[i]}</b></li>`] : [])).join('');
-
-  function voting() {
-    if (state.me.vote !== null) return say('投票しました', '顔に出さずに、ほかの人を待とう。');
-    const sinking = state.items.findIndex((item) => item.next), lost = state.items[sinking];
-    return `${say('この案に、賛成？')}${total('あなたの分は')}<ul class="got">${got() || '<li>何ももらえません</li>'}</ul>
-      <p>否決なら、${lost.icon}${lost.name}（あなたには${state.me.worth[sinking]}）が沈みます。</p>
-      <div class="ballot"><button type="button" class="yes" data-vote="yes">賛成</button><button type="button" class="no" data-vote="no">反対</button></div>`;
-  }
-
-  function result(me) {
-    const list = state.passed ? `<ul class="got">${got()}</ul>` : '';
-    return `${say(state.passed ? '山分け成立' : '全部、沈みました', '本当の値打ちは、大きい画面で。')}<p class="total">あなたの分は<b>${me.gain}</b></p>${list}${state.round > 1 ? `<p>これまでの合計は${me.score}です。</p>` : ''}`;
+  /** いま何をすればよいか。番の人には、1画面に1つだけ選ばせる。 */
+  function action() {
+    const { offer, now, me: { no } } = state, mine = now === no;
+    const box = (html) => `<section class="act">${html}</section>`;
+    if (offer) {
+      const pair = `<div class="pair"><p><small>${name(now)}から</small>${label(offer.give)}</p><b>${offer.take === null ? '→' : '⇄'}</b><p><small>${name(offer.to)}${offer.take === null ? 'へ' : 'から'}</small>${offer.take === null ? '' : label(offer.take)}</p></div>`;
+      if (offer.to === no) return box(`${say(offer.take === null ? `${name(now)}が、くれるって` : `${name(now)}が、交換したいって`)}${pair}<div class="ballot"><button type="button" data-yes="1">いいよ</button><button type="button" data-yes="">やめておく</button></div>`);
+      return box(`${say(`${name(offer.to)}の返事待ち`)}${pair}${mine ? button('cancel', 'やっぱり取り下げる', 'link') : ''}`);
+    }
+    if (!mine) return box(say(`${name(now)}の番`, '番でなくても、話すのは自由。自分の当たりを聞いてみよう。'));
+    const back = button('back', '選び直す', 'link');
+    const list = (items, key) => items.map((i) => `<button type="button" class="pick" data-${key}="${i}"><i>${state.items[i].icon}</i><span>${state.items[i].name}${key === 'take' ? `<small>${name(state.items[i].at)}の物</small>` : ''}</span></button>`).join('');
+    const room = state.players.filter((p) => p.seated && p.no !== no && count(p.no) < MAX_HOLD);
+    if (step === 'swap' && take === null) return box(say('どれがほしい？') + list(state.items.flatMap((item, i) => (item.at === no ? [] : [i])), 'take') + back);
+    if (step === 'swap') return box(say('代わりに、どれを出す？') + list(mineAre(), 'give') + back);
+    if (step === 'give' && take === null) return box(say('どれを渡す？') + list(mineAre(), 'take') + back);
+    if (step === 'give') return box(say('だれに渡す？') + room.map((p) => `<button type="button" class="pick" data-to="${p.no}">${esc(p.name)}</button>`).join('') + back);
+    const can = mineAre().length > 1 && room.length;
+    return box(`${say('あなたの番！', state.refused ? '断られました。ほかの手を考えよう。' : state.lap === 1 ? 'まず「わたしの当たり、だれか知ってる？」と聞いてから、1つ選ぼう。' : 'これが最後の番です。')}
+      ${button('swap', '交換する')}${can ? button('give', '1つ渡す', 'sub') : ''}${button('pass', 'そのまま', 'sub')}`);
   }
 
   const nameForm = (label) => `<h1 class="logo">山分け会議</h1><form><label for="name">名前</label><input id="name" name="name" maxlength="${MAX_NAME}" autocomplete="nickname" required placeholder="例：カイ" value="${esc(mine()?.name ?? savedName())}"><button class="btn btn-main">${label}</button></form>`;
@@ -98,15 +95,19 @@ export function startPlayer({ root, connect }) {
   root.addEventListener('click', ({ target }) => {
     const b = target.closest('button');
     if (!b || b.type === 'submit') return;
-    const { act, item, to, vote } = b.dataset, now = open;
-    if (item) open = open === Number(item) ? null : Number(item);
-    if (to || act === 'back' || act === 'offer') open = null;
-    if (to) net.send('PLACE', { item: now, to: Number(to) });
-    if (act === 'back') net.send('PLACE', { item: now, to: null });
-    if (act === 'offer') net.send('OFFER', { item: now });
-    if (act === 'call') net.send('CALL');
-    if (vote && net.send('VOTE', { yes: vote === 'yes' })) vibrate(40);
+    const { act } = b.dataset, pick = (key) => (key in b.dataset ? Number(b.dataset[key]) : null);
+    const offer = (data) => { if (net.send('OFFER', data)) { step = take = null; vibrate(40); } };
     if (act === 'edit') editing = true;
+    if (act === 'swap' || act === 'give') step = act;
+    if (act === 'back') step = take = null;
+    if (['ready', 'pass', 'cancel'].includes(act)) net.send(act.toUpperCase());
+    if ('yes' in b.dataset) net.send('ANSWER', { yes: !!b.dataset.yes });
+    if (pick('give') !== null) offer({ give: pick('give'), take });
+    else if (pick('to') !== null) offer({ give: take, to: pick('to') });
+    else if (pick('take') !== null) {
+      take = pick('take');
+      if (step === 'swap' && mineAre().length === 1) offer({ give: mineAre()[0], take }); // 1つしかなければ、選ばせない
+    }
     draw();
   });
 }

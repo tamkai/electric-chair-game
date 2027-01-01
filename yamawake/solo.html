@@ -38,8 +38,15 @@
             [...phones.children].forEach((el, i) => { el.hidden = i !== n; });
             [...tabs.children].forEach((el, i) => el.setAttribute('aria-pressed', i === n));
         };
-        tabs.addEventListener('click', ({ target }) => target.matches('button') && show([...tabs.children].indexOf(target)));
+        tabs.addEventListener('click', ({ target }) => { const b = target.closest('button'); if (b) show([...tabs.children].indexOf(b)); });
         show(0);
+        // いま動く人のタブに印をつける
+        room.connect('HOST-2')({ onState({ phase, now, offer, players }) {
+            [...tabs.children].forEach((el, i) => {
+                const p = players[i], job = phase === 'LOOK' ? !p.done && '秘密' : phase !== 'TURN' ? '' : offer ? offer.to === p.no && '返事' : now === p.no && '番';
+                el.innerHTML = NAMES[i] + (job ? `<small>${job}</small>` : '');
+            });
+        } });
     </script>
 </body>
 </html>

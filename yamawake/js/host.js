@@ -1,119 +1,100 @@
 /** 親機。みんなで見る大きい画面。connect は部屋へのつなぎ方（本物の部屋か、のぞき見版の部屋）。 */
 import { qrSvg } from '../static/framework/kit/room.js';
 import { esc, render } from '../static/framework/kit/ui.js';
-import { MAX_PLAYERS, MIN_PLAYERS } from './game.js';
+import { LAPS, MAX_PLAYERS, MIN_PLAYERS } from './game.js';
 import { sounds } from './sound.js';
 
-const STAMP = 1700, VERDICT = 3600; // 賛否の公開まで / 結果の発表まで（ミリ秒）
+const TRUTH = 2200; // 「せーの」から公開まで（ミリ秒）
 
 export function startHost({ root, connect, url = null }) {
-  root.innerHTML = '<header></header><div class="say" aria-live="polite"></div><div class="board"></div><div class="sea"></div><footer></footer>';
-  const [header, say, board, sea, footer] = root.children;
+  root.innerHTML = '<header></header><div class="say" aria-live="polite"></div><div class="board"></div><footer></footer>';
+  const [header, say, board, footer] = root.children;
   const qr = url && `<div class="qr" role="img" aria-label="参加用のQRコード">${qrSvg(url)}</div>`;
-  let state = null, last = {}, step = 0, waits = [];
+  let state = null, last = {}, open = false, wait = null;
 
   const net = connect({
     onState(next) {
       state = next;
-      const key = `${state.phase}:${state.round}:${state.talk}`;
-      const placed = state.items.map((item) => item.to).join();
-      if (key !== last.key) { root.dataset.phase = state.phase; enter(); }
-      else if (placed !== last.placed) sounds.place();
-      last = { key, placed };
+      const key = `${state.phase}:${state.round}`, { turn, refused } = state, offered = !!state.offer;
+      if (key !== last.key) {
+        root.dataset.phase = state.phase;
+        clearTimeout(wait);
+        open = false;
+        if (state.phase === 'LOOK') sounds.open();
+        if (state.phase === 'TURN') sounds.turn();
+        if (state.phase === 'REVEAL') {
+          sounds.drum();
+          wait = setTimeout(() => { open = true; (winners().length ? sounds.win : sounds.lose)(); draw(); }, TRUTH);
+        }
+      } else if (turn !== last.turn) (state.last.to ? sounds.trade : sounds.turn)();
+      else if (offered && !last.offered) sounds.offer();
+      else if (refused && !last.refused) sounds.refuse();
+      last = { key, turn, refused, offered };
       draw();
     },
   });
 
-  /** 場面の始まり。発表は step が進むたびに描き足す。 */
-  function enter() {
-    waits.forEach(clearTimeout);
-    step = 0;
-    const later = (ms, run) => setTimeout(() => { step++; run(); draw(); }, ms);
-    waits = [];
-    if (state.phase === 'TALK') sounds.open();
-    if (state.phase === 'VOTE') sounds.call();
-    if (state.phase === 'REVEAL') {
-      sounds.drum();
-      waits = [later(STAMP, sounds.stamp), later(VERDICT, state.passed ? sounds.passed : sounds.sink)];
-    }
-    if (state.phase === 'RESULT') waits = [later(seats().length * 500 + 900, state.passed ? sounds.passed : () => {})];
-  }
-
   const act = (action, label, kind = 'main', extra = '') => `<button type="button" class="btn btn-${kind}" data-act="${action}" ${extra}>${label}</button>`;
   const seats = () => state.players.filter((p) => p.seated);
-  const name = (no) => esc(state.players.find((p) => p.no === no)?.name ?? '');
+  const winners = () => seats().filter((p) => p.truth?.win);
+  const who = (no) => state.players.find((p) => p.no === no);
+  const name = (no) => esc(who(no)?.name ?? '');
+  const thing = (i) => `${state.items[i].icon}${state.items[i].name}`;
   const head = (title, note = '') => `<h1>${title}</h1>${note && `<p>${note}</p>`}`;
 
   function draw() {
-    const [text, main, foot] = { LOBBY: lobby, TALK: talking, VOTE: voting, REVEAL: reveal, RESULT: result }[state.phase]();
-    render(header, state.phase === 'LOBBY' ? '' : `<b>${state.round}回戦</b><span>${state.talk}回目の案</span>${act('RESET', '最初に戻る', 'link')}`);
+    const [text, main, foot] = { LOBBY: lobby, LOOK: looking, TURN: turning, REVEAL: reveal }[state.phase]();
+    render(header, state.phase === 'LOBBY' ? '' : `<b>${state.round}回戦</b>${state.phase === 'TURN' ? `<span>${state.lap === LAPS ? '最後の1周' : `${state.lap}周目`}</span>` : ''}<span>当たりのかぶりがあるので、勝てるのは最大${state.limit}人</span>${act('RESET', '最初に戻る', 'link')}`);
     render(say, text);
     render(board, main);
-    render(sea, ['LOBBY', 'RESULT'].includes(state.phase) ? '' : water());
     render(footer, foot);
   }
 
   function lobby() {
     const here = state.players.filter((p) => p.online), missing = MIN_PLAYERS - here.length;
-    return [`<h1 class="logo">山分け会議</h1>`, `
+    return ['<h1 class="logo">山分け会議</h1>', `
       <ol class="rules">
-        <li><b>お宝の値打ちは、人によって違う。</b>自分の値打ちは、自分のスマホにしか出ない</li>
-        <li><b>議長が、みんなの分け方を決める。</b>賛成が過半数なら成立。否決されると、お宝が1つ沈む</li>
-        <li class="bind"><b>自分のほしい物は、自分から言えない。</b>聞かれたら答えていい。ウソでもいい</li>
-        <li><b>ほかの人の分は、いくらでも口を出せる。</b>「その壺、カイに合うと思う」</li>
+        <li class="bind"><b>自分の当たりは、自分だけが知らない。</b>全員に「当たり」と「ドボン」のお宝が1つずつある</li>
+        <li><b>知っているのは、ほかのだれか。</b>聞いてみよう。本当のことを言うとは限らない</li>
+        <li><b>順番に、お宝を交換する。</b>相手が「いいよ」と言えば成立。1人${LAPS}回ずつ</li>
+        <li><b>最後に当たりを持っていて、ドボンがなければ勝ち。</b>当たりは、だれかとかぶっているかも</li>
       </ol>
       ${qr ? `<section class="join"><h2>スマホで読み取って参加</h2>${qr}<p>${esc(url.replace(/^https?:\/\//, ''))}</p></section>` : ''}`,
-    `<ul class="names">${here.map((p) => `<li>${esc(p.name)}</li>`).join('') || `<li class="none">${MIN_PLAYERS}〜${MAX_PLAYERS}人で遊べます</li>`}</ul>${act('START', missing > 0 ? `あと${missing}人` : `${here.length}人で始める`, 'main', missing > 0 ? 'disabled' : '')}`];
+    `<ul class="names">${here.map((p) => `<li>${esc(p.name)}</li>`).join('') || `<li>${MIN_PLAYERS}〜${MAX_PLAYERS}人で遊べます</li>`}</ul>${act('START', missing > 0 ? `あと${missing}人` : `${here.length}人で始める`, 'main', missing > 0 ? 'disabled' : '')}`];
   }
 
-  const thing = (item, extra = '') => `<li class="thing ${item.next ? 'next' : ''} ${extra}"><i>${item.icon}</i><span>${item.name}</span>${item.by ? `<small>${name(item.by)}のすすめ</small>` : ''}${item.next && !extra ? '<em>次に沈む</em>' : ''}</li>`;
-
-  /** 1人ずつの取り分。 */
-  const pads = (mark = () => '', kind = () => '') => `<ul class="pads" style="--n:${seats().length}">${seats().map((p) => `
-    <li class="pad ${p.no === state.chair ? 'chair' : ''} ${p.online ? '' : 'away'} ${kind(p)}"><h2>${esc(p.name)}${p.no === state.chair ? '<small>議長</small>' : ''}</h2>
-    <ul>${state.items.filter((item) => item.to === p.no && !item.sunk).map((item) => thing(item, state.phase === 'REVEAL' && step >= 2 && !state.passed && item.next ? 'sinking' : '')).join('')}</ul>${mark(p)}</li>`).join('')}</ul>`;
-
-  function water() {
-    const left = state.items.filter((item) => !item.sunk && !item.to), sunk = state.items.filter((item) => item.sunk);
-    return `<div class="boat"><h2>まだ決まっていないお宝</h2><ul>${left.map((item) => thing(item)).join('') || '<li class="none">ぜんぶ行き先が決まりました</li>'}</ul></div>
-      ${sunk.length ? `<div class="deep"><h2>沈んだ</h2><ul>${sunk.map((item) => `<li title="${item.name}"><i>${item.icon}</i></li>`).join('')}</ul></div>` : ''}`;
+  /** 1人ずつの持ち物。 */
+  function pads({ note = () => '', mark = () => '', after = () => '', kind = () => '' } = {}) {
+    const { offer, last: moved, phase } = state;
+    return `<ul class="pads" style="--n:${seats().length}">${seats().map((p) => `<li class="pad ${p.online ? '' : 'away'} ${p.no === state.now ? 'now' : ''} ${kind(p)}"><h2>${esc(p.name)}<small>${note(p)}</small></h2>
+      <ul>${state.items.map((item, i) => (item.at !== p.no ? '' : `<li class="thing ${offer && (offer.give === i || offer.take === i) ? 'pick' : ''} ${phase === 'TURN' && !offer && !state.refused && moved?.to && (moved.give === i || moved.take === i) ? 'moved' : ''}"><i>${item.icon}</i><span>${item.name}</span>${mark(p, i)}</li>`)).join('')}</ul>${after(p)}</li>`).join('')}</ul>`;
   }
 
-  function talking() {
-    const away = !state.players.find((p) => p.no === state.chair)?.online;
-    return [head(`議長は<mark>${name(state.chair)}</mark>`, '自分のほしい物は、自分から言えない。議長の分は、ほかの人がすすめる'),
-      pads(), `<p>${away ? '議長の接続が切れています。' : '全部の行き先が決まったら、議長のスマホから採決します'}</p>${away ? act('PASS_CHAIR', '次の人を議長にする') : ''}`];
-  }
-
-  function voting() {
+  function looking() {
     const done = seats().filter((p) => p.done).length, all = seats().length;
-    return [head('この分け方に、賛成？反対？', '否決なら「次に沈む」お宝が海に沈み、次の人が議長になる'), pads((p) => (p.done ? '<p class="done">投票した</p>' : '')),
-      `<p class="count"><b>${done}</b>/${all}人が投票</p>${seats().some((p) => !p.done && !p.online) && done ? act('CLOSE', '切れている人を待たずに締め切る', 'sub') : ''}`];
+    return [head('スマホに、だれかの秘密が2つ届いた', `自分の当たりは、ほかのだれかが知っている。いまは、まだだれも当たりを持っていない`),
+      pads({ note: (p) => (p.done ? '見た' : '') }), `<p class="count"><b>${done}</b>/${all}人が秘密を見た</p>${act('BEGIN', '交換を始める', done === all ? 'main' : 'sub')}`];
+  }
+
+  function turning() {
+    const { offer, now, refused, last: moved } = state, me = name(now);
+    const title = offer ? head(offer.take === null ? `${me}の${thing(offer.give)}を、<mark>${name(offer.to)}</mark>に渡す？` : `${me}の${thing(offer.give)}と、${name(offer.to)}の${thing(offer.take)}を交換？`, `<mark>${name(offer.to)}</mark>が返事をします。まわりも口を出してOK`)
+      : head(`<mark>${me}</mark>の番`, refused ? '断られました。ほかの手を考えよう' : state.lap === 1 ? 'まず聞いてみよう。「わたしの当たり、だれか知ってる？」' : 'これが最後の番。だれの言葉を信じる？');
+    const away = [offer?.to, now].map(who).find((p) => p && !p.online);
+    const news = !moved ? 'スマホで「交換する」「渡す」「そのまま」を選びます' : !moved.to ? `${name(moved.from)}は、そのまま` : moved.take === null ? `${name(moved.from)}が、${name(moved.to)}に${thing(moved.give)}を渡した` : `${name(moved.from)}の${thing(moved.give)}と、${name(moved.to)}の${thing(moved.take)}を交換した`;
+    return [title, pads({ note: (p) => (p.no === now ? '番' : '') }), `<p>${news}</p>${away ? act('SKIP', `${esc(away.name)}の接続が切れています。とばす`, 'sub') : ''}`];
   }
 
   function reveal() {
-    const yes = seats().filter((p) => p.vote).length, no = seats().filter((p) => p.vote === false).length, lost = state.items.find((item) => item.next);
-    const stamp = (p) => (step < 1 ? '<p class="done">？</p>' : p.vote === null ? '' : `<p class="stamp ${p.vote ? 'yes' : 'no'} ${step === 1 ? 'fresh' : ''}">${p.vote ? '賛成' : '反対'}</p>`);
-    const title = step < 1 ? head('せーの…') : step < 2 ? head(`賛成${yes}、反対${no}`)
-      : state.passed ? head('<mark>成立！</mark>', `賛成${yes}、反対${no}。それぞれの本当の値打ちは…`)
-        : head(`否決！　${lost.icon}${lost.name}が沈む`, `賛成${yes}、反対${no}。過半数に届きませんでした`);
-    const final = !state.passed && state.items.filter((item) => !item.sunk).length === 1;
-    return [title, pads(stamp), step < 2 ? '' : act('NEXT', state.passed || final ? '本当の値打ちを見る' : '次の人が議長になる')];
-  }
-
-  /** 全員の本当の値打ち。いちばんの食いちがいを見出しにする。 */
-  function result() {
-    const people = seats(), best = Math.max(...people.map((p) => p.gain));
-    const gaps = state.items.flatMap((item, i) => {
-      const owner = state.passed && !item.sunk && people.find((p) => p.no === item.to);
-      return owner ? people.filter((p) => p !== owner).map((p) => ({ item, owner, other: p, had: owner.worth[i], want: p.worth[i] })) : [];
-    });
-    const gap = gaps.sort((a, b) => (b.want - b.had) - (a.want - a.had))[0];
-    const title = step < 1 ? head('全員の、本当の値打ち') : !state.passed ? head('全部、海に沈みました…', '全員0です。本当の値打ちは、こうでした')
-      : gap.want > gap.had ? head(`${gap.item.icon}${gap.item.name}、${esc(gap.owner.name)}には<mark>${gap.had}</mark>。${esc(gap.other.name)}には<mark>${gap.want}</mark>！`, '色がついているのが、もらった物です') : head('見事な山分け！', '全部のお宝が、いちばんほしい人に届きました');
-    return [title, `<table style="--m:${state.items.length}"><thead><tr><th></th>${state.items.map((item) => `<th class="${item.sunk ? 'sunk' : ''}"><i>${item.icon}</i>${item.sunk ? '沈んだ' : item.name}</th>`).join('')}<th>もらった分</th>${state.round > 1 ? '<th>これまで</th>' : ''}</tr></thead>
-      <tbody>${people.map((p, row) => `<tr style="--i:${row}"><th>${esc(p.name)}</th>${p.worth.map((n, i) => `<td class="${state.items[i].sunk ? 'sunk' : state.passed && state.items[i].to === p.no ? 'got' : ''}">${n}</td>`).join('')}<td class="gain ${best && p.gain === best ? 'best' : ''}">${p.gain}</td>${state.round > 1 ? `<td class="gain">${p.score}</td>` : ''}</tr>`).join('')}</tbody></table>`,
-    step < 1 ? '' : act('START', '同じメンバーで、もう1回', 'main', state.players.filter((p) => p.online).length < MIN_PLAYERS ? 'disabled' : '')];
+    if (!open) return [head('せーの…', '全員の当たりとドボンを公開します'), pads(), ''];
+    const won = winners();
+    const fate = (p) => { const hit = state.items[p.truth.hit].at === p.no, dud = state.items[p.truth.dud].at === p.no; return hit ? (dud ? 'ドボンも持ってた！' : '勝ち！') : dud ? 'ドボン！' : '当たりなし'; };
+    return [won.length ? head(`<mark>${won.map((p) => esc(p.name)).join('と')}</mark>の勝ち！`, 'だれの言葉が本当だった？') : head('勝者なし！', 'だれの言葉が本当だった？'),
+      pads({
+        kind: (p) => (p.truth.win ? 'win' : ''), note: (p) => `${p.score}勝`,
+        mark: (p, i) => (p.truth.hit === i ? '<em class="badge">当たり</em>' : p.truth.dud === i ? '<em class="badge dud">ドボン</em>' : ''),
+        after: (p) => `<p class="verdict">${fate(p)}</p><div class="truth"><p><em class="badge">当たり</em> ${thing(p.truth.hit)}<small>知っていたのは${name(p.truth.hitBy)}</small></p><p><em class="badge dud">ドボン</em> ${thing(p.truth.dud)}<small>知っていたのは${name(p.truth.dudBy)}</small></p></div>`,
+      }), act('START', '同じメンバーで、もう1回', 'main', state.players.filter((p) => p.online).length < MIN_PLAYERS ? 'disabled' : '')];
   }
 
   root.addEventListener('click', ({ target }) => {

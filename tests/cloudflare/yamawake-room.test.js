@@ -11,7 +11,7 @@ test('画面が開く', async () => {
   for (const path of ['/', '/host/AAA', '/play/AAA', '/solo.html', '/js/host.js', '/css/yamawake.css', '/static/framework/kit/room.js']) assert.equal((await fetch(`http://${server.host}${path}`)).status, 200, path);
 });
 
-test('親機とスマホ3台で、分けて、採決して、本当の値打ちを見る。つなぎ直しても同じ値打ちに戻る', async () => {
+test('親機とスマホ3台で、交換して、公開まで進む。つなぎ直しても同じ秘密に戻る', async () => {
   const host = await open('BOX', 'HOST-1'), phones = [];
   for (const id of ['P-1', 'P-2', 'P-3']) {
     const p = await open('BOX', id);
@@ -20,22 +20,21 @@ test('親機とスマホ3台で、分けて、採決して、本当の値打ち�
     phones.push(p);
   }
   host.send('START');
-  await phones[2].until((s) => s.phase === 'TALK');
-  const { worth } = phones[2].state.me;
+  await phones[2].until((s) => s.phase === 'LOOK');
+  const { knows } = phones[2].state.me;
   phones[2].close();
   await host.until((s) => !s.players[2].online);
   phones[2] = await open('BOX', 'P-3');
-  await phones[2].until((s) => s.phase === 'TALK');
-  assert.deepEqual(phones[2].state.me.worth, worth);
+  await phones[2].until((s) => s.phase === 'LOOK');
+  assert.deepEqual(phones[2].state.me.knows, knows);
 
-  for (let item = 0; item < 5; item++) phones[0].send('PLACE', { item, to: 2 });
-  phones[2].send('OFFER', { item: 5 });
-  await phones[0].until((s) => s.items.every((i) => i.to));
-  phones[0].send('CALL');
-  await host.until((s) => s.phase === 'VOTE');
-  for (const p of phones) p.send('VOTE', { yes: true });
-  await host.until((s) => s.phase === 'REVEAL' && s.passed);
-  host.send('NEXT');
-  await host.until((s) => s.phase === 'RESULT' && s.players[2].gain === 0);
-  assert.deepEqual(host.state.players[2].worth, worth);
+  for (const p of phones) p.send('READY');
+  await phones[0].until((s) => s.now === 1);
+  const { items } = phones[0].state, give = items.findIndex((i) => i.at === 1), take = items.findIndex((i) => i.at === 2);
+  phones[0].send('OFFER', { give, take });
+  await phones[1].until((s) => s.offer);
+  phones[1].send('ANSWER', { yes: true });
+  await host.until((s) => s.turn === 1 && s.items[give].at === 2 && s.items[take].at === 1);
+  for (const [i, n] of [1, 2, 0, 1, 2].entries()) { phones[n].send('PASS'); await host.until((s) => s.turn === i + 2); }
+  await host.until((s) => s.phase === 'REVEAL' && s.players.every((p) => p.truth));
 });

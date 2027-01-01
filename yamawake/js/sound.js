@@ -20,10 +20,11 @@ const notes = (list, gap, options) => list.forEach((f, i) => tone(f, { at: i * g
 
 export const sounds = {
   open() { notes([392, 494, 587], 0.1, { length: 0.25 }); },
-  place() { tone(520, { to: 700, length: 0.08 }); },
-  call() { notes([330, 330, 440], 0.16, { length: 0.2 }); },
-  drum() { for (let i = 0; i < 16; i++) tone(150, { at: i * 0.1, length: 0.07, gain: 0.08 + i * 0.01 }); },
-  stamp() { tone(210, { to: 60, length: 0.35, gain: 0.5 }); },
-  passed() { notes([523, 659, 784, 1047], 0.09, { length: 0.45 }); },
-  sink() { tone(440, { to: 70, length: 1.3, type: 'sine', gain: 0.35 }); },
+  turn() { notes([523, 784], 0.1, { length: 0.2 }); },
+  offer() { notes([440, 554], 0.12, { length: 0.18 }); },
+  trade() { notes([587, 740, 587], 0.08, { length: 0.14 }); },
+  refuse() { tone(240, { to: 130, length: 0.3 }); },
+  drum() { for (let i = 0; i < 20; i++) tone(150, { at: i * 0.1, length: 0.07, gain: 0.08 + i * 0.01 }); },
+  win() { notes([523, 659, 784, 1047], 0.09, { length: 0.45 }); },
+  lose() { notes([392, 370, 349, 233], 0.18, { length: 0.4, type: 'sawtooth', gain: 0.11 }); },
 };
