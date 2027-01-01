@@ -93,3 +93,10 @@ await mkdir(new URL(`_pages/${NIMOTSU}/`, dist), { recursive: true });
 for (const part of ['js', 'css', 'index.html', 'solo.html']) await cp(new URL(`nimotsu/${part}`, root), new URL(`${NIMOTSU}/${part}`, dist), { recursive: true });
 await copyKit(fileURLToPath(new URL(NIMOTSU, dist)));
 for (const page of ['host', 'play']) await cp(new URL(`nimotsu/${page}.html`, root), new URL(`_pages/${NIMOTSU}/${page}.html`, dist));
+
+// 六つの窓。シンパシーと同じ置き方
+const MADO = 'mado';
+await mkdir(new URL(`_pages/${MADO}/`, dist), { recursive: true });
+for (const part of ['js', 'css', 'index.html', 'solo.html']) await cp(new URL(`mado/${part}`, root), new URL(`${MADO}/${part}`, dist), { recursive: true });
+await copyKit(fileURLToPath(new URL(MADO, dist)));
+for (const page of ['host', 'play']) await cp(new URL(`mado/${page}.html`, root), new URL(`_pages/${MADO}/${page}.html`, dist));

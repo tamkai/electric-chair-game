@@ -230,3 +230,18 @@
 | `scene.js` | 配送所の絵と、昼と夜の切り替え |
 | `flick.js` | 形を名前へはじく動き |
 | `local-room.js` / `sound.js` | のぞき見版の部屋 / 効果音 |
+
+## 六つの窓（試作、仮称）
+
+`mado/` は、ばらばらに届いた目撃の絵を声で持ち寄り、6人の客がどの部屋にいたかを解く協力ゲームです。2〜6人、時間制限なし。
+
+`npm run dev` のあと `http://localhost:8787/mado/` を開きます。`/mado/solo.html` は、仲間の声を吹き出しで代用した、ひとりで試せる版です。
+
+| ファイル（`mado/js/`） | 役割 |
+|---|---|
+| `world.js` | 客と部屋の特徴、手がかりと配置が合うかの計算 |
+| `cases.js` | 事件。候補は `node mado/tools/cases.mjs 個数 乱数の種` で作れる（約45秒） |
+| `game.js` | ルール。Cloudflare の部屋（`cloudflare/mado-room.js`）と、ひとり用の両方が使う |
+| `art.js` | 館、客、目撃した絵 |
+| `host.js` / `player.js` | 親機 / スマホの画面 |
+| `voices.js` / `local-room.js` / `sound.js` | ひとり用の仲間の声 / ひとり用の部屋 / 効果音 |

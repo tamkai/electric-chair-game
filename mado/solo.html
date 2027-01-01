@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>六つの窓</title>
+    <meta name="claude:search" content="目撃した絵を声で持ち寄り、雪の館の6つの部屋にだれがいたかを推理する協力ゲーム「六つの窓」の、ひとりで試せる版。館の窓へ客のコマを動かして置き、仲間の声は吹き出しで聞く。えんじ色の館と影絵の窓。論理パズル、推理ゲーム、証言パズル。">
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kaisei+Tokumin:wght@700&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+    <link href="css/mado.css" rel="stylesheet">
+</head>
+<body class="solo">
+    <nav id="tabs"><button type="button" data-tab="table">みんなの館</button><button type="button" data-tab="mine">あなたが見たもの</button><button type="button" data-tab="mates">仲間の声</button></nav>
+    <main>
+        <div class="screen host" id="table"></div>
+        <div class="screen phone" id="mine"></div>
+        <section id="mates"><h2>仲間の声<small>本番では、ここは本物の会話</small></h2><ul id="voices"></ul></section>
+    </main>
+    <script type="module">
+        import { startHost } from './js/host.js';
+        import { LocalRoom } from './js/local-room.js';
+        import { startPlayer } from './js/player.js';
+        import { voice } from './js/voices.js';
+        import { esc, render } from './static/framework/kit/ui.js';
+        const ME = 'P-1', NAMES = ['あなた', 'ミナ', 'ソウ', 'ゆき'], room = new LocalRoom(), $ = (id) => document.getElementById(id);
+        startHost({ root: $('table'), connect: room.connect('HOST-1') });
+        startPlayer({ root: $('mine'), connect: room.connect(ME) });
+        NAMES.forEach((name, i) => { const id = `P-${i + 1}`; if (i) room.connect(id)({ onState() {} }); room.act(id, 'JOIN', { name }); });
+
+        const asked = new Set();
+        let phase = '', heard = 0;
+        function show(tab) {
+            document.body.dataset.tab = tab;
+            for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.tab === tab);
+        }
+        $('tabs').addEventListener('click', ({ target }) => target.dataset.tab && show(target.dataset.tab));
+        $('voices').addEventListener('click', ({ target }) => { const b = target.closest('[data-ask]'); if (b) { asked.add(b.dataset.ask); update(); } });
+
+        function update() {
+            const { room: r } = room;
+            if (r.phase !== phase) { if (r.phase === 'LOBBY') asked.clear(); show(r.phase === 'ANSWER' ? 'mine' : 'table'); phase = r.phase; heard = r.seq; }
+            if (r.last?.type === 'found' && r.seq !== heard) { heard = r.seq; const tab = r.last.no === 1 ? 'mine' : 'mates'; for (const b of $('tabs').children) b.classList.toggle('new', b.dataset.tab === tab); }
+            $('tabs').querySelector(`[data-tab=${document.body.dataset.tab}]`).classList.remove('new');
+            const talking = ['TALK', 'ANSWER', 'SPLIT'].includes(r.phase);
+            render($('voices'), !talking ? `<li class="none">${r.phase === 'TRUTH' ? 'みんなの館で、目撃を1つずつ見返せます。' : '始めると、3人の仲間が見たものを話します。'}</li>` : NAMES.slice(1).map((name, i) => `<li><h3>${name}</h3>${r.hands[`P-${i + 2}`].map((clue, k) => {
+                const key = `${i}-${k}`, [first, more] = voice(clue);
+                return `<div class="talk"><p>${esc(first)}</p>${asked.has(key) ? `<p>${esc(more)}</p>` : `<button type="button" data-ask="${key}">もう少しくわしく</button>`}</div>`;
+            }).join('')}</li>`).join(''));
+            // 仲間は、あなたと同じ答えにする
+            if (r.phase === 'ANSWER' && ME in r.answers) NAMES.slice(1).forEach((_, i) => room.act(`P-${i + 2}`, 'ANSWER', { who: r.answers[ME] }));
+        }
+        show('table');
+        update();
+        setInterval(update, 300);
+    </script>
+</body>
+</html>
