@@ -48,10 +48,10 @@ test('秘密：当たりは2人までかぶり、自分のドボンは当たり�
 test('入札：多い人が落札し、同額は流れ、2つ持った人は降りる。余りも配って全員が2つ持つ', () => {
   for (let r = 0; r < 50; r++) {
     const won = settleBids(['a', 'b', 'c'], { a: [4, 3, 3, 0, 0, 0], b: [0, 2, 0, 5, 3, 0], c: [0, 0, 0, 5, 1, 0] }, 6);
-    assert.deepEqual(won.slice(0, 2), [{ at: 'a', foot: true, tied: false }, { at: 'a', foot: true, tied: false }]);
-    assert.deepEqual(won[4], { at: 'b', foot: true, tied: false });
-    assert.deepEqual([won[3].foot, won[3].tied], [false, true]);
-    assert.equal(won[2].foot, false, 'a は、もう2つ持っている');
+    assert.deepEqual(won.slice(0, 2), [{ at: 'a', tagged: true, tied: false }, { at: 'a', tagged: true, tied: false }]);
+    assert.deepEqual(won[4], { at: 'b', tagged: true, tied: false });
+    assert.deepEqual([won[3].tagged, won[3].tied], [false, true]);
+    assert.equal(won[2].tagged, false, 'a は、もう2つ持っている');
     for (const id of ['a', 'b', 'c']) assert.equal(won.filter((w) => w.at === id).length, 2);
   }
   const ids = ['a', 'b', 'c', 'd'], rnd = () => Math.floor(Math.random() * 4);
@@ -59,7 +59,7 @@ test('入札：多い人が落札し、同額は流れ、2つ持った人は降�
     const won = settleBids(ids, Object.fromEntries(ids.map((id) => [id, Array.from({ length: 8 }, rnd)])), 8);
     for (const id of ids) assert.equal(won.filter((w) => w.at === id).length, 2);
   }
-  assert.equal(settleBids(ids, {}, 8).filter((w) => w.foot).length, 0);
+  assert.equal(settleBids(ids, {}, 8).filter((w) => w.tagged).length, 0);
 });
 
 test('同額で流れたお宝は、同額だった本人には回らない', () => {
@@ -96,10 +96,10 @@ test('自分のドボンは本人に送らず、知っている人にだけ送�
   assert.deepEqual(g.view('P-2').items[0].bids, [{ no: 1, coins: 9 }]);
 });
 
-test('交換すると両方の足あとが消える。断られたら、もう一度選べる', () => {
+test('交換すると両方の札がはがれる。断られたら、もう一度選べる', () => {
   const g = setup();
   g.begin();
-  assert.ok(g.room.items.every((i) => i.foot));
+  assert.ok(g.room.items.every((i) => i.tagged));
   assert.ok(!g.say(2, 'OFFER', { give: 2, take: 0 }), '番ではない');
   assert.ok(!g.say(1, 'OFFER', { give: 2, take: 4 }), '持っていない');
   assert.ok(!g.say(1, 'OFFER', { give: 0, take: 1 }), '自分とは交換できない');
@@ -110,8 +110,8 @@ test('交換すると両方の足あとが消える。断られたら、もう�
   assert.ok(g.say(3, 'ANSWER', { yes: false }));
   assert.deepEqual([g.room.turn, g.room.refused, g.room.items[4].at], [0, true, 'P-3']);
   g.swap(1, 0, 3, 4);
-  assert.deepEqual([g.room.turn, g.room.items[4], g.view('P-1').now], [1, { ...g.room.items[4], at: 'P-1', foot: false }, 2]);
-  assert.deepEqual([g.room.items[0].foot, g.room.items[1].foot], [false, true]);
+  assert.deepEqual([g.room.turn, g.room.items[4], g.view('P-1').now], [1, { ...g.room.items[4], at: 'P-1', tagged: false }, 2]);
+  assert.deepEqual([g.room.items[0].tagged, g.room.items[1].tagged], [false, true]);
 });
 
 test('ろうそくは、1周するまで変わらず、最後の1周のあとは数え直さない', () => {

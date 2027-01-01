@@ -35,7 +35,7 @@ test('親機とスマホ3台で、入札して、交換して、公開まで進�
   phones[0].send('OFFER', { give: 0, take: 2 });
   await phones[1].until((s) => s.offer);
   phones[1].send('ANSWER', { yes: true });
-  await host.until((s) => s.turn === 1 && s.items[0].at === 2 && s.items[2].at === 1 && !s.items[0].foot);
+  await host.until((s) => s.turn === 1 && s.items[0].at === 2 && s.items[2].at === 1 && !s.items[0].tagged);
   for (const [i, n] of [1, 2, 0, 1, 2].entries()) { phones[n].send('PASS'); await host.until((s) => s.turn === i + 2); }
   await host.until((s) => s.phase === 'DAWN');
   for (const p of phones) p.send('DROP', { item: null });

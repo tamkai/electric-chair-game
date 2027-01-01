@@ -3,10 +3,10 @@
  *
  * 怪盗団の山分け。コインの入札で全員が2つずつ取り、交換し、1つ捨てるか決めて、一斉に公開する。
  * 自分の当たりは見えるが、自分のドボンは見えない。知っているのは、ほかのだれか1人だけ。
- * 自分で落札した品には足あとがつき、一度だれかの手に渡さないと没収される。
+ * 自分で落札した品には「犯人：自分」の札が付き、一度も交換しないと没収される。
  */
 export const MIN_PLAYERS = 3, MAX_PLAYERS = 6, MAX_NAME = 10, HOLD = 2, COINS = 10, LAPS = 2;
-export const POINTS = { hit: 3, plain: 1, dud: -3, lost: 0 }; // lost: 足あとが残って没収、または捨てた
+export const POINTS = { hit: 3, plain: 1, dud: -3, lost: 0 }; // lost: 札が付いたまま没収、または捨てた
 
 /** 人数 -> 当たりの種類の数。当たりは2人までかぶる。 */
 export const HITS = { 3: 2, 4: 2, 5: 3, 6: 3 };
@@ -27,7 +27,7 @@ const clean = (text, max) => (typeof text === 'string' ? text.replace(/\s+/g, ' 
 
 const EMPTY = {
   seats: [], turn: 0, done: {}, offer: null, refused: false, last: null,
-  items: [],  // { kind, at, foot, tied, dropped }。at は持っている人の id、foot は足あと、tied は同額で流れたか
+  items: [],  // { kind, at, tagged, tied, dropped }。at は持っている人の id、tagged は「犯人」の札が付いているか（名前は持ち主）、tied は同額で流れたか
   hit: {}, dud: {}, dudBy: {}, // id -> 当たりの番号 / ドボンの番号 / ドボンを知っている人の id
   bids: {},   // id -> お宝ごとのコインの枚数
   drops: {},  // id -> 捨てるお宝の番号か null
@@ -69,12 +69,12 @@ export function settleBids(seats, bids, count) {
     at[i] = best[0];
     held[best[0]]++;
   }
-  const foot = at.map((id) => id !== null), rest = at.flatMap((id, i) => (id === null ? [i] : []));
+  const tagged = at.map((id) => id !== null), rest = at.flatMap((id, i) => (id === null ? [i] : []));
   const empty = seats.flatMap((id) => Array(HOLD - held[id]).fill(id)), bad = (ids) => ids.filter((id, n) => tied[rest[n]]?.includes(id)).length;
   let given = shuffle(empty);
   for (let n = 0; n < 60 && bad(given); n++) { const other = shuffle(empty); if (bad(other) < bad(given)) given = other; }
   rest.forEach((i, n) => { at[i] = given[n]; });
-  return at.map((id, i) => ({ at: id, foot: foot[i], tied: !!tied[i] }));
+  return at.map((id, i) => ({ at: id, tagged: tagged[i], tied: !!tied[i] }));
 }
 
 const current = (room) => room.seats[room.turn % room.seats.length];
@@ -107,9 +107,10 @@ export function handle(room, who, type, data, { host, here }) {
     case 'TURN:ANSWER':
       if (who !== offer?.to || typeof data.yes !== 'boolean') return false;
       if (!data.yes) { Object.assign(room, { offer: null, refused: true }); return true; }
-      Object.assign(items[offer.give], { at: who, foot: false });
-      Object.assign(items[offer.take], { at: current(room), foot: false });
-      return advance(room, { ...offer, from: current(room) });
+      const peeled = items[offer.give].tagged || items[offer.take].tagged;
+      Object.assign(items[offer.give], { at: who, tagged: false });
+      Object.assign(items[offer.take], { at: current(room), tagged: false });
+      return advance(room, { ...offer, from: current(room), peeled });
     case 'TURN:PASS': return who === current(room) && !offer && advance(room, { from: who });
     case 'DAWN:DROP': {
       const { item = null } = data;
@@ -138,7 +139,7 @@ function advance(room, last) {
 }
 
 /** 持ち主にとって、そのお宝は何か。 */
-const fateOf = (room, item, i) => (item.foot || room.drops[item.at] === i ? 'lost' : room.hit[item.at] === i ? 'hit' : room.dud[item.at] === i ? 'dud' : 'plain');
+const fateOf = (room, item, i) => (item.tagged || room.drops[item.at] === i ? 'lost' : room.hit[item.at] === i ? 'hit' : room.dud[item.at] === i ? 'dud' : 'plain');
 
 function reveal(room) {
   room.gains = Object.fromEntries(room.seats.map((id) => [id, room.items.reduce((sum, item, i) => sum + (item.at === id ? POINTS[fateOf(room, item, i)] : 0), 0)]));
@@ -186,7 +187,7 @@ function deal(room, here) {
   const first = room.round % all.length, seats = [...all.slice(first), ...all.slice(0, first)]; // 最初の番は、回ごとに1人ずつずらす
   const old = room.items.map((item) => item.kind); // 前の回に出たものは、なるべく使わない
   const kinds = shuffle(TREASURES.map((_, i) => i)).sort((a, b) => old.includes(a) - old.includes(b)).slice(0, seats.length * HOLD);
-  Object.assign(room, structuredClone(EMPTY), { phase: 'BID', round: room.round + 1, seats, ...dealSecrets(seats), items: kinds.map((kind) => ({ kind, at: null, foot: false, tied: false })) });
+  Object.assign(room, structuredClone(EMPTY), { phase: 'BID', round: room.round + 1, seats, ...dealSecrets(seats), items: kinds.map((kind) => ({ kind, at: null, tagged: false, tied: false })) });
   return true;
 }
 
@@ -203,7 +204,7 @@ export function viewFor(room, who, { here }) {
     offer: offer && { ...offer, to: no(offer.to) }, refused: room.refused,
     last: last && { ...last, from: no(last.from), to: no(last.to) },
     items: room.items.map((item, i) => ({
-      ...TREASURES[item.kind], at: no(item.at), foot: item.foot, tied: item.tied,
+      ...TREASURES[item.kind], at: no(item.at), tagged: item.tagged, tied: item.tied,
       bids: phase === 'AUCTION' ? order(seats.filter((id) => room.bids[id]?.[i])).map((id) => ({ no: no(id), coins: room.bids[id][i] })) : null,
       fate: over ? fateOf(room, item, i) : null, dropped: over && room.drops[item.at] === i,
     })),
