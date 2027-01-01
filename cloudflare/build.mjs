@@ -93,3 +93,10 @@ await mkdir(new URL(`_pages/${NIMOTSU}/`, dist), { recursive: true });
 for (const part of ['js', 'css', 'index.html', 'solo.html']) await cp(new URL(`nimotsu/${part}`, root), new URL(`${NIMOTSU}/${part}`, dist), { recursive: true });
 await copyKit(fileURLToPath(new URL(NIMOTSU, dist)));
 for (const page of ['host', 'play']) await cp(new URL(`nimotsu/${page}.html`, root), new URL(`_pages/${NIMOTSU}/${page}.html`, dist));
+
+// 山分け会議。シンパシーと同じ置き方
+const YAMAWAKE = 'yamawake';
+await mkdir(new URL(`_pages/${YAMAWAKE}/`, dist), { recursive: true });
+for (const part of ['js', 'css', 'index.html', 'solo.html']) await cp(new URL(`yamawake/${part}`, root), new URL(`${YAMAWAKE}/${part}`, dist), { recursive: true });
+await copyKit(fileURLToPath(new URL(YAMAWAKE, dist)));
+for (const page of ['host', 'play']) await cp(new URL(`yamawake/${page}.html`, root), new URL(`_pages/${YAMAWAKE}/${page}.html`, dist));

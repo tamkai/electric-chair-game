@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>山分け会議</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+    <link href="css/yamawake.css" rel="stylesheet">
+</head>
+<body class="entry">
+    <main>
+        <p class="haul" aria-hidden="true">👑🏺💎</p>
+        <h1 class="logo">山分け会議</h1>
+        <p>怪盗団の、山分けの夜。お宝を入札で取り合い、交換で証拠を消す。でも、持ち帰ると損をする品を、自分だけが知らない。3〜6人で遊びます。</p>
+        <button type="button" class="btn btn-main" id="open">みんなで遊ぶ<small>iPadやPCを大きい画面にして、スマホで参加</small></button>
+    </main>
+    <script type="module">
+        import { newRoomId } from './static/framework/kit/room.js';
+        document.getElementById('open').addEventListener('click', () => { location.href = 'host/' + newRoomId(); });
+    </script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>山分け会議（のぞき見版）</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+    <link href="css/yamawake.css" rel="stylesheet">
+</head>
+<body class="peek">
+    <main>
+        <div class="host" id="host"></div>
+        <section class="you">
+            <nav id="tabs" aria-label="だれのスマホを見るか"></nav>
+            <button type="button" id="auto" hidden>ほかの人の入札は、おまかせにする</button>
+            <div class="phones" id="phones"></div>
+        </section>
+    </main>
+    <script type="module">
+        // 1人で全員分のスマホを切り替えて、画面と流れを確かめるための版。CPUはいない
+        import { startHost } from './js/host.js';
+        import { LocalRoom } from './js/local-room.js';
+        import { startPlayer } from './js/player.js';
+        const NAMES = ['カイ', 'ミナ', 'ソウ', 'ゆき'], room = new LocalRoom();
+        const tabs = document.getElementById('tabs'), phones = document.getElementById('phones');
+        startHost({ root: document.getElementById('host'), connect: room.connect('HOST-1') });
+        NAMES.forEach((name, i) => {
+            const phone = document.createElement('div');
+            phone.className = 'play';
+            phones.append(phone);
+            startPlayer({ root: phone, connect: room.connect(`P-${i + 1}`) });
+            room.act(`P-${i + 1}`, 'JOIN', { name });
+            tabs.insertAdjacentHTML('beforeend', `<button type="button">${name}</button>`);
+        });
+        const show = (n) => {
+            [...phones.children].forEach((el, i) => { el.hidden = i !== n; });
+            [...tabs.children].forEach((el, i) => el.setAttribute('aria-pressed', i === n));
+        };
+        tabs.addEventListener('click', ({ target }) => { const b = target.closest('button'); if (b) show([...tabs.children].indexOf(b)); });
+        // いま動く人のタブに印をつける
+        room.connect('HOST-2')({ onState({ phase, now, offer, players }) {
+            [...tabs.children].forEach((el, i) => {
+                const p = players[i], job = phase === 'BID' ? !p.done && '入札' : phase === 'DAWN' ? !p.done && '捨てる？' : phase !== 'TURN' ? '' : offer ? offer.to === p.no && '返事' : now === p.no && '番';
+                el.innerHTML = NAMES[i] + (job ? `<small>${job}</small>` : '');
+            });
+            auto.hidden = phase !== 'BID' || players.filter((p) => !p.done).length < 2;
+        } });
+        // 1人で全員分を入れるのは手間なので、開いていない人の入札だけ代わりに入れる。自分の当たりに多めに置く
+        const auto = document.getElementById('auto');
+        auto.addEventListener('click', () => {
+            const open = [...phones.children].findIndex((el) => !el.hidden);
+            NAMES.forEach((_, i) => {
+                const id = `P-${i + 1}`, coins = room.room.items.map(() => 0);
+                if (i === open) return;
+                coins[room.room.hit[id]] = 4 + Math.floor(Math.random() * 4);
+                for (let left = 10 - coins[room.room.hit[id]]; left > 0; left--) coins[Math.floor(Math.random() * coins.length)]++;
+                room.act(id, 'BID', { coins });
+            });
+        });
+        show(0);
+    </script>
+</body>
+</html>
