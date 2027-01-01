@@ -86,3 +86,10 @@ await mkdir(new URL(`_pages/${ONBORO}/`, dist), { recursive: true });
 for (const part of ['js', 'css', 'index.html', 'img', 'sounds', 'solo.html']) await cp(new URL(`onboro/${part}`, root), new URL(`${ONBORO}/${part}`, dist), { recursive: true });
 await copyKit(fileURLToPath(new URL(ONBORO, dist)));
 for (const page of ['host', 'play']) await cp(new URL(`onboro/${page}.html`, root), new URL(`_pages/${ONBORO}/${page}.html`, dist));
+
+// なまえのない荷物。シンパシーと同じ置き方
+const NIMOTSU = 'nimotsu';
+await mkdir(new URL(`_pages/${NIMOTSU}/`, dist), { recursive: true });
+for (const part of ['js', 'css', 'index.html', 'solo.html']) await cp(new URL(`nimotsu/${part}`, root), new URL(`${NIMOTSU}/${part}`, dist), { recursive: true });
+await copyKit(fileURLToPath(new URL(NIMOTSU, dist)));
+for (const page of ['host', 'play']) await cp(new URL(`nimotsu/${page}.html`, root), new URL(`_pages/${NIMOTSU}/${page}.html`, dist));

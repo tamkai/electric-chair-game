@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>なまえのない荷物</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap" rel="stylesheet">
+    <link href="css/nimotsu.css" rel="stylesheet">
+</head>
+<body class="peek">
+    <nav><button type="button" data-tab="table">iPad</button><button type="button" data-tab="you">あなたのスマホ</button></nav>
+    <main>
+        <div class="table" id="table"><div class="seats" id="seats"><span id="people">人数<button type="button" data-seats="2">2人</button><button type="button" data-seats="4">4人</button><button type="button" data-seats="9">9人</button></span><span id="orders">ほしい形<button type="button" data-orders="1">1つ</button><button type="button" data-orders="2">2つ</button></span></div><div class="screen host" id="host"></div></div>
+        <div class="you" id="you"><div class="voices" id="say" hidden><p>仲間の声の代わり（本番では、ここは声だけ）</p><ul id="voices"></ul></div><div class="screen phone" id="phone"></div></div>
+    </main>
+    <script type="module">
+        import { startHost } from './js/host.js';
+        import { LocalRoom } from './js/local-room.js';
+        import { startPlayer } from './js/player.js';
+        import { shape } from './js/shapes.js';
+        import { render } from './static/framework/kit/ui.js';
+        const ME = 'P-1', NAMES = ['カイ', 'ミナ', 'ソウ', 'ゆき', 'ケン', 'あおい', 'リョウ', 'はるか', 'まさひろ'], room = new LocalRoom();
+        startHost({ root: document.getElementById('host'), connect: room.connect('HOST-1') });
+        startPlayer({ root: document.getElementById('phone'), connect: room.connect(ME) });
+        /** 仲間の人数を変える。始める前だけ。 */
+        let seated = 4;
+        const seats = (n) => {
+            if (room.room.phase !== 'LOBBY') return;
+            for (let i = 2; i <= 9; i++) {
+                const id = `P-${i}`, here = room.here().includes(id);
+                if (i <= n && !here) { room.connect(id)({ onState() {} }); room.act(id, 'JOIN', { name: NAMES[i - 1] }); }
+                if (i > n && here) { room.leave(id); }
+            }
+            seated = n;
+            for (const b of document.querySelectorAll('[data-seats]')) b.setAttribute('aria-pressed', Number(b.dataset.seats) === n);
+        };
+        room.act(ME, 'JOIN', { name: NAMES[0] });
+        seats(4);
+        /** 見える回で、仲間1人がほしい形の数。見くらべるための切り替え。 */
+        const orders = (n) => {
+            room.act('HOST-1', 'ORDERS', { n });
+            for (const b of document.querySelectorAll('[data-orders]')) b.setAttribute('aria-pressed', Number(b.dataset.orders) === n);
+        };
+        orders(2);
+        document.getElementById('orders').addEventListener('click', ({ target }) => target.dataset.orders && orders(Number(target.dataset.orders)));
+        document.getElementById('seats').addEventListener('click', ({ target }) => target.dataset.seats && seats(Number(target.dataset.seats)));
+
+        const show = (id) => {
+            for (const el of document.querySelectorAll('main > *')) el.classList.toggle('on', el.id === id);
+            for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-pressed', b.dataset.tab === id);
+        };
+        document.querySelector('nav').addEventListener('click', ({ target }) => target.dataset.tab && show(target.dataset.tab));
+        show('table');
+
+        // 仲間の声は吹き出しで見せる。あなたの棚にない形は、しばらくすると仲間どうしで送り合う
+        let phase = '';
+        const acted = {};
+        setInterval(() => {
+            const { players, slips, shelves, open, plan, board, phase: now } = room.room, t = Date.now() / 1000, mates = Object.keys(players).filter((id) => id !== ME);
+            if (now !== phase) { if (now === 'PLAY') show('you'); if (['MEET', 'LOOK', 'REPORT'].includes(now)) show('table'); phase = now; }
+            document.getElementById('people').hidden = now !== 'LOBBY';
+            document.getElementById('orders').hidden = now !== 'LOBBY' || seated < 3 || seated > 5; // 2つにできるのは3〜5人だけ
+            document.getElementById('say').hidden = now !== 'PLAY' || open || !mates.some((id) => slips[id]?.[0]);
+            render(document.getElementById('voices'), mates.filter((id) => slips[id]?.[0]).map((id) => `<li>${players[id].name}${plan.numbers ? `<b>${board.indexOf(slips[id][0].shape) + 1}</b>` : ''}${shape(slips[id][0].shape)}</li>`).join(''));
+            if (now !== 'PLAY') return;
+            const busy = new Set(); // 仲間は、1人ずつ自分の速さでさばく
+            for (const [id, slip] of Object.entries(slips).flatMap(([id, list]) => (open ? list : list.slice(0, 1)).map((s) => [id, s]))) {
+                const owner = slip && Object.keys(shelves).find((o) => shelves[o].includes(slip.shape));
+                if (!slip || owner === ME || busy.has(owner) || t - slip.at < (open ? 3 : 6) || t - (acted[owner] ?? 0) < 3) continue;
+                busy.add(owner);
+                acted[owner] = t;
+                room.act(owner, 'TAP', { shape: slip.shape, to: players[id].no });
+            }
+        }, 300);
+    </script>
+</body>
+</html>
