@@ -1,13 +1,13 @@
 /** スマホの操作画面。 */
 import { saveName, savedName } from '../static/framework/kit/room.js';
 import { esc, renderForm } from '../static/framework/kit/ui.js';
-import { MAX_HOLD, MAX_NAME, MAX_PLAYERS } from './game.js';
+import { COINS, MAX_NAME, MAX_PLAYERS } from './game.js';
 
 export function startPlayer({ root, connect }) {
   root.innerHTML = '<div class="panel" aria-live="polite"><h1>つないでいます…</h1></div>';
   const [panel] = root.children;
   const vibrate = (pattern) => navigator.vibrate?.(pattern);
-  let state = null, last = '', editing = false, step = null, take = null;
+  let state = null, last = '', editing = false, step = null, take = null, coins = [];
 
   const net = connect({
     onState(next) {
@@ -16,7 +16,8 @@ export function startPlayer({ root, connect }) {
       if (key !== last) {
         editing = false;
         step = take = null;
-        if (state.phase === 'LOOK' || (state.offer ? state.offer.to : state.now) === state.me?.no) vibrate(80);
+        if (state.phase === 'BID') coins = state.items.map(() => 0);
+        if (['BID', 'DAWN'].includes(state.phase) || (state.offer ? state.offer.to : state.now) === state.me?.no) vibrate(80);
         root.scrollTop = 0;
       }
       last = key;
@@ -40,44 +41,55 @@ export function startPlayer({ root, connect }) {
     }
     if (state.phase === 'LOBBY') return editing ? nameForm('決定') : say(`${esc(me.name)}、参加完了！`, '全員そろったら、大きい画面で始めます。', button('edit', '名前を変える', 'link'));
     if (!me.seated) return say('次の回から参加です', 'いまは、大きい画面で見守ってください。');
-    if (state.phase === 'REVEAL') return say('せーの！', '大きい画面を見て！') + secrets();
-    if (state.phase === 'LOOK') return `${say('あなたが知っている秘密', '画面は見せないで。言うか、黙るか、ウソをつくかは自由。')}${secrets()}${belongings()}${me.done ? '<p>ほかの人を待っています。</p>' : button('ready', '見た！')}`;
-    return action() + belongings() + secrets();
+    return { BID: bidding, AUCTION: () => say('落札！', '大きい画面を見て！') + belongings() + secrets(), TURN: () => action() + belongings() + secrets(), DAWN: dawn, REVEAL: () => say('せーの！', '大きい画面を見て！') }[state.phase](me);
   }
 
   const mineAre = () => state.items.flatMap((item, i) => (item.at === state.me.no ? [i] : []));
-  const count = (no) => state.items.filter((item) => item.at === no).length;
-  const label = (i) => `<i>${state.items[i].icon}</i><span>${state.items[i].name}</span>`;
+  const foot = (item) => (item.foot ? '<small class="foot">👣足あと</small>' : '');
+  /** そのお宝について、自分だけが知っていること。 */
+  const hint = (i) => `${state.me.hit === i ? '<em class="badge hit">あなたの当たり</em>' : ''}${state.me.knows.item === i ? `<em class="badge dud">${name(state.me.knows.no)}のドボン</em>` : ''}`;
+  const label = (i) => `<i>${state.items[i].icon}</i><span>${state.items[i].name}${foot(state.items[i])}</span>`;
 
   function secrets() {
-    const { hit, dud } = state.me.knows;
-    return `<section class="secrets"><h2>あなただけが知っている</h2><ul><li><i>${state.items[hit.item].icon}</i><span><b>${name(hit.no)}</b>の<em class="badge">当たり</em>は、${state.items[hit.item].name}</span></li>
-      <li><i>${state.items[dud.item].icon}</i><span><b>${name(dud.no)}</b>の<em class="badge dud">ドボン</em>は、${state.items[dud.item].name}</span></li></ul>
-      <p>あなたの当たりとドボンは、ほかの2人が1つずつ知っています。</p></section>`;
+    const { hit, knows } = state.me;
+    return `<section class="secrets"><h2>あなただけが知っている</h2><ul><li><i>${state.items[hit].icon}</i><span>あなたの<em class="badge hit">当たり</em>は、${state.items[hit].name}</span></li>
+      <li><i>${state.items[knows.item].icon}</i><span><b>${name(knows.no)}</b>の<em class="badge dud">ドボン</em>は、${state.items[knows.item].name}</span></li></ul>
+      <p>あなたのドボンは、ほかのだれか1人が知っています。</p></section>`;
   }
 
   const belongings = () => `<section class="mine"><h2>あなたの持ち物</h2><ul>${mineAre().map((i) => `<li>${label(i)}</li>`).join('')}</ul></section>`;
+
+  function bidding(me) {
+    if (me.done) return say('入札しました', 'ほかの人を待っています。') + secrets();
+    const left = COINS - coins.reduce((a, b) => a + b, 0);
+    return `${say('こっそり入札', `コイン${COINS}枚を振り分けて。同額なら、どちらの物にもならない。`)}
+      <ul class="lots">${state.items.map((item, i) => `<li class="${coins[i] ? 'on' : ''}"><i>${item.icon}</i><span>${item.name}${hint(i)}</span><button type="button" data-less="${i}" aria-label="${item.name}を1枚減らす" ${coins[i] ? '' : 'disabled'}>−</button><b>${coins[i]}</b><button type="button" data-more="${i}" aria-label="${item.name}を1枚増やす" ${left ? '' : 'disabled'}>＋</button></li>`).join('')}</ul>
+      <div class="dock"><p>残りのコイン<b>${left}</b></p>${button('bid', left === COINS ? 'コインを置いてください' : 'これで入札する', 'main', left === COINS ? 'disabled' : '')}</div>`;
+  }
+
+  function dawn(me) {
+    if (me.done) return say(state.me.drop === null ? '両方、持ち帰る' : `${state.items[state.me.drop].icon}を捨てた`, 'ほかの人を待っています。');
+    return `${say('1つ、捨てる？', `最後の周の初めは、ドボンを持っている人が${state.flames}人。そのあとの交換で、変わったかもしれません。`)}
+      ${button('keep', '両方とも持ち帰る')}${mineAre().map((i) => `<button type="button" class="pick" data-drop="${i}"><i>${state.items[i].icon}</i><span>${state.items[i].name}を捨てる${foot(state.items[i])}${hint(i)}</span></button>`).join('')}${secrets()}`;
+  }
 
   /** いま何をすればよいか。番の人には、1画面に1つだけ選ばせる。 */
   function action() {
     const { offer, now, me: { no } } = state, mine = now === no;
     const box = (html) => `<section class="act">${html}</section>`;
     if (offer) {
-      const pair = `<div class="pair"><p><small>${name(now)}から</small>${label(offer.give)}</p><b>${offer.take === null ? '→' : '⇄'}</b><p><small>${name(offer.to)}${offer.take === null ? 'へ' : 'から'}</small>${offer.take === null ? '' : label(offer.take)}</p></div>`;
-      if (offer.to === no) return box(`${say(offer.take === null ? `${name(now)}が、くれるって` : `${name(now)}が、交換したいって`)}${pair}<div class="ballot"><button type="button" data-yes="1">いいよ</button><button type="button" data-yes="">やめておく</button></div>`);
+      const pair = `<div class="pair"><p><small>${name(now)}から</small>${label(offer.give)}</p><b>⇄</b><p><small>${name(offer.to)}から</small>${label(offer.take)}</p></div>`;
+      if (offer.to === no) return box(`${say(`${name(now)}が、交換したいって`)}${pair}<div class="ballot"><button type="button" data-yes="1">いいよ</button><button type="button" data-yes="">やめておく</button></div>`);
       return box(`${say(`${name(offer.to)}の返事待ち`)}${pair}${mine ? button('cancel', 'やっぱり取り下げる', 'link') : ''}`);
     }
-    if (!mine) return box(say(`${name(now)}の番`, '番でなくても、話すのは自由。自分の当たりを聞いてみよう。'));
+    if (!mine) return box(say(`${name(now)}の番`, '番でなくても、話すのは自由。秘密は、言っても、黙っても、ウソをついてもいい。'));
     const back = button('back', '選び直す', 'link');
-    const list = (items, key) => items.map((i) => `<button type="button" class="pick" data-${key}="${i}"><i>${state.items[i].icon}</i><span>${state.items[i].name}${key === 'take' ? `<small>${name(state.items[i].at)}の物</small>` : ''}</span></button>`).join('');
-    const room = state.players.filter((p) => p.seated && p.no !== no && count(p.no) < MAX_HOLD);
+    const list = (items, key) => items.map((i) => `<button type="button" class="pick" data-${key}="${i}"><i>${state.items[i].icon}</i><span>${state.items[i].name}${key === 'take' ? `<small>${name(state.items[i].at)}の物</small>` : ''}${foot(state.items[i])}${hint(i)}</span></button>`).join('');
     if (step === 'swap' && take === null) return box(say('どれがほしい？') + list(state.items.flatMap((item, i) => (item.at === no ? [] : [i])), 'take') + back);
     if (step === 'swap') return box(say('代わりに、どれを出す？') + list(mineAre(), 'give') + back);
-    if (step === 'give' && take === null) return box(say('どれを渡す？') + list(mineAre(), 'take') + back);
-    if (step === 'give') return box(say('だれに渡す？') + room.map((p) => `<button type="button" class="pick" data-to="${p.no}">${esc(p.name)}</button>`).join('') + back);
-    const can = mineAre().length > 1 && room.length;
-    return box(`${say('あなたの番！', state.refused ? '断られました。ほかの手を考えよう。' : state.lap === 1 ? 'まず「わたしの当たり、だれか知ってる？」と聞いてから、1つ選ぼう。' : 'これが最後の番です。')}
-      ${button('swap', '交換する')}${can ? button('give', '1つ渡す', 'sub') : ''}${button('pass', 'そのまま', 'sub')}`);
+    const marked = mineAre().filter((i) => state.items[i].foot).length;
+    return box(`${say('あなたの番！', state.refused ? '断られました。ほかの手を考えよう。' : marked ? `足あとのついた品が${marked}つ。交換すれば消えます。` : '足あとは、もうありません。')}
+      ${button('swap', '交換する')}${button('pass', 'そのまま', 'sub')}`);
   }
 
   const nameForm = (label) => `<h1 class="logo">山分け会議</h1><form><label for="name">名前</label><input id="name" name="name" maxlength="${MAX_NAME}" autocomplete="nickname" required placeholder="例：カイ" value="${esc(mine()?.name ?? savedName())}"><button class="btn btn-main">${label}</button></form>`;
@@ -96,18 +108,18 @@ export function startPlayer({ root, connect }) {
     const b = target.closest('button');
     if (!b || b.type === 'submit') return;
     const { act } = b.dataset, pick = (key) => (key in b.dataset ? Number(b.dataset[key]) : null);
-    const offer = (data) => { if (net.send('OFFER', data)) { step = take = null; vibrate(40); } };
     if (act === 'edit') editing = true;
-    if (act === 'swap' || act === 'give') step = act;
+    if (act === 'swap') step = act;
     if (act === 'back') step = take = null;
-    if (['ready', 'pass', 'cancel'].includes(act)) net.send(act.toUpperCase());
+    if (['pass', 'cancel'].includes(act)) net.send(act.toUpperCase());
+    if (act === 'bid') net.send('BID', { coins });
+    if (act === 'keep') net.send('DROP', { item: null });
+    if (pick('drop') !== null) net.send('DROP', { item: pick('drop') });
+    if (pick('more') !== null) coins[pick('more')]++;
+    if (pick('less') !== null) coins[pick('less')]--;
     if ('yes' in b.dataset) net.send('ANSWER', { yes: !!b.dataset.yes });
-    if (pick('give') !== null) offer({ give: pick('give'), take });
-    else if (pick('to') !== null) offer({ give: take, to: pick('to') });
-    else if (pick('take') !== null) {
-      take = pick('take');
-      if (step === 'swap' && mineAre().length === 1) offer({ give: mineAre()[0], take }); // 1つしかなければ、選ばせない
-    }
+    if (pick('take') !== null) take = pick('take');
+    if (pick('give') !== null && net.send('OFFER', { give: pick('give'), take })) step = take = null;
     draw();
   });
 }

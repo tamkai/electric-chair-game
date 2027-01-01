@@ -15,6 +15,7 @@
         <div class="host" id="host"></div>
         <section class="you">
             <nav id="tabs" aria-label="だれのスマホを見るか"></nav>
+            <button type="button" id="auto" hidden>ほかの人の入札は、おまかせにする</button>
             <div class="phones" id="phones"></div>
         </section>
     </main>
@@ -39,14 +40,27 @@
             [...tabs.children].forEach((el, i) => el.setAttribute('aria-pressed', i === n));
         };
         tabs.addEventListener('click', ({ target }) => { const b = target.closest('button'); if (b) show([...tabs.children].indexOf(b)); });
-        show(0);
         // いま動く人のタブに印をつける
         room.connect('HOST-2')({ onState({ phase, now, offer, players }) {
             [...tabs.children].forEach((el, i) => {
-                const p = players[i], job = phase === 'LOOK' ? !p.done && '秘密' : phase !== 'TURN' ? '' : offer ? offer.to === p.no && '返事' : now === p.no && '番';
+                const p = players[i], job = phase === 'BID' ? !p.done && '入札' : phase === 'DAWN' ? !p.done && '捨てる？' : phase !== 'TURN' ? '' : offer ? offer.to === p.no && '返事' : now === p.no && '番';
                 el.innerHTML = NAMES[i] + (job ? `<small>${job}</small>` : '');
             });
+            auto.hidden = phase !== 'BID' || players.filter((p) => !p.done).length < 2;
         } });
+        // 1人で全員分を入れるのは手間なので、開いていない人の入札だけ代わりに入れる。自分の当たりに多めに置く
+        const auto = document.getElementById('auto');
+        auto.addEventListener('click', () => {
+            const open = [...phones.children].findIndex((el) => !el.hidden);
+            NAMES.forEach((_, i) => {
+                const id = `P-${i + 1}`, coins = room.room.items.map(() => 0);
+                if (i === open) return;
+                coins[room.room.hit[id]] = 4 + Math.floor(Math.random() * 4);
+                for (let left = 10 - coins[room.room.hit[id]]; left > 0; left--) coins[Math.floor(Math.random() * coins.length)]++;
+                room.act(id, 'BID', { coins });
+            });
+        });
+        show(0);
     </script>
 </body>
 </html>

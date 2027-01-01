@@ -20,6 +20,7 @@ const notes = (list, gap, options) => list.forEach((f, i) => tone(f, { at: i * g
 
 export const sounds = {
   open() { notes([392, 494, 587], 0.1, { length: 0.25 }); },
+  flame() { tone(300, { to: 900, length: 0.5, type: 'sine', gain: 0.15 }); },
   turn() { notes([523, 784], 0.1, { length: 0.2 }); },
   offer() { notes([440, 554], 0.12, { length: 0.18 }); },
   trade() { notes([587, 740, 587], 0.08, { length: 0.14 }); },
