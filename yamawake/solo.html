@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>山分け会議（のぞき見版）</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+    <link href="css/yamawake.css" rel="stylesheet">
+</head>
+<body class="peek">
+    <main>
+        <div class="host" id="host"></div>
+        <section class="you">
+            <nav id="tabs" aria-label="だれのスマホを見るか"></nav>
+            <div class="phones" id="phones"></div>
+        </section>
+    </main>
+    <script type="module">
+        // 1人で全員分のスマホを切り替えて、画面と流れを確かめるための版。CPUはいない
+        import { startHost } from './js/host.js';
+        import { LocalRoom } from './js/local-room.js';
+        import { startPlayer } from './js/player.js';
+        const NAMES = ['カイ', 'ミナ', 'ソウ', 'ゆき'], room = new LocalRoom();
+        const tabs = document.getElementById('tabs'), phones = document.getElementById('phones');
+        startHost({ root: document.getElementById('host'), connect: room.connect('HOST-1') });
+        NAMES.forEach((name, i) => {
+            const phone = document.createElement('div');
+            phone.className = 'play';
+            phones.append(phone);
+            startPlayer({ root: phone, connect: room.connect(`P-${i + 1}`) });
+            room.act(`P-${i + 1}`, 'JOIN', { name });
+            tabs.insertAdjacentHTML('beforeend', `<button type="button">${name}</button>`);
+        });
+        const show = (n) => {
+            [...phones.children].forEach((el, i) => { el.hidden = i !== n; });
+            [...tabs.children].forEach((el, i) => el.setAttribute('aria-pressed', i === n));
+        };
+        tabs.addEventListener('click', ({ target }) => target.matches('button') && show([...tabs.children].indexOf(target)));
+        show(0);
+    </script>
+</body>
+</html>
