@@ -57,7 +57,7 @@
     { "tag": "v8", "new_sqlite_classes": ["HakoRoom"] },
     { "tag": "v9", "new_sqlite_classes": ["OnboroRoom"] },
     { "tag": "v10", "new_sqlite_classes": ["NimotsuRoom"] },
-    // v11 は、未公開の「六つの窓」（PR 19）が使う
+    // v11 は、未公開の「六つの窓」（PR 19）が使っている。あとで入れるなら v13 以降に付け直す
     { "tag": "v12", "new_sqlite_classes": ["YamawakeRoom"] }
   ],
   "observability": { "enabled": true }
