@@ -31,6 +31,7 @@ export class Panel {
   rename(controls) {
     for (const c of controls) {
       const plate = this.find(c.id)?.querySelector('.plate');
+      plate?.classList.toggle('moved', !!c.moved);
       if (!plate || plate.textContent === c.name) continue;
       plate.textContent = c.name;
       plate.animate?.([{ translate: '0 -60px', rotate: '-30deg' }, { translate: '0 0', rotate: '0deg' }], { duration: 450, easing: 'cubic-bezier(.2, 1.6, .4, 1)' });
@@ -56,7 +57,7 @@ export class Panel {
     el.type = 'button';
     el.className = `device ${c.kind}`;
     el.dataset.id = c.id;
-    el.innerHTML = `<span class="plate">${esc(c.name)}</span>${flip ? ART.lever.replace('>3<', '>x<').replace('>1<', '>3<').replace('>x<', '>1<') : ART[c.kind]}<span class="state"></span>`;
+    el.innerHTML = `<span class="plate ${c.moved ? 'moved' : ''}">${esc(c.name)}</span>${flip ? ART.lever.replace('>3<', '>x<').replace('>1<', '>3<').replace('>x<', '>1<') : ART[c.kind]}<span class="state"></span>`;
     const move = el.querySelector('.move'), label = el.querySelector('.state');
     let start = null;
     const show = () => {

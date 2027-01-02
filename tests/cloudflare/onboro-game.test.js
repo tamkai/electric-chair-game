@@ -246,7 +246,7 @@ test('停電は「かなりおんぼろ」から、名札の入れ替わりは�
 });
 
 test('名札は同じ人の中で入れ替わり、指示が出ている装置は変わらない', () => {
-  const { game, go } = sail(2);
+  const { game, go, room, ids } = sail(2);
   go(2);
   const names = () => Object.values(game.crew).map((c) => c.controls.map((k) => k.name));
   const before = names(), { order } = game.crew['P-1'];
@@ -256,6 +256,20 @@ test('名札は同じ人の中で入れ替わり、指示が出ている装置�
   assert.notDeepEqual(after, before);
   assert.deepEqual(after.map((l) => [...l].sort()), before.map((l) => [...l].sort()));
   assert.ok(!controls.includes(order.control));
+  const moved = ids.flatMap((id) => viewFor(room, id, { here: ids }).game.mine.controls).filter((c) => c.moved).map((c) => c.id);
+  assert.deepEqual(moved.sort(), [...controls].sort());
+});
+
+test('だれの装置かは、停電のあいだだけ、読む人にだけ出る', () => {
+  const { room, ids, game, go } = sail();
+  const at = (id) => viewFor(room, id, { here: ids }).game.mine?.order?.at;
+  go(2);
+  assert.equal(at('P-1'), null);
+  game.blackout = 1;
+  assert.equal(at('P-1'), room.players[game.crew['P-1'].order.owner].no);
+  assert.ok(!JSON.stringify(viewFor(room, 'HOST-1', { here: ids })).includes('"at"'));
+  go(1.2);
+  assert.equal(at('P-1') ?? null, null);
 });
 
 test('続けて伝わるとコンボが伸び、放置すると途切れる。最大は成績に残る', () => {

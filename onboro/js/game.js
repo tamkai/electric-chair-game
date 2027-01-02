@@ -319,7 +319,9 @@ function swap(room, here) {
   const free = Object.entries(game.crew).filter(([id]) => here.includes(id)).map(([id, c]) => [id, c.controls.filter((k) => !busy.has(k.id))]).filter(([, list]) => list.length > 1);
   if (!free.length) return;
   const [id, list] = pick(free), [a, b] = mix(list);
+  for (const c of [a, b]) c.was ??= c.name;
   [a.name, b.name] = [b.name, a.name];
+  for (const c of [a, b]) c.moved = c.name !== c.was; // 元の名札に戻ったら、傾きも直る
   note(game, 'swap', { no: noOf(room, id), controls: [a.id, b.id] });
 }
 
@@ -488,7 +490,7 @@ export function viewFor(room, who, { here }) {
       shouts: Object.entries(game.crew).filter(([, c]) => c.order?.shouted).map(([id, c]) => ({ id: c.order.id, no: noOf(room, id), text: `${c.order.name}を${verb(c.order.kind, c.order.to)}` })),
       mine: crew ? {
         controls: crew.controls, checked: crew.checked ?? [],
-        order: crew.order && { id: crew.order.id, name: crew.order.name, verb: verb(crew.order.kind, crew.order.to), left: crew.order.left, total: crew.order.total, shouted: crew.order.shouted },
+        order: crew.order && { id: crew.order.id, name: crew.order.name, verb: verb(crew.order.kind, crew.order.to), left: crew.order.left, total: crew.order.total, shouted: crew.order.shouted, at: game.blackout > 0 ? noOf(room, crew.order.owner) : null },
         leak: crew.leak,
       } : null,
     },

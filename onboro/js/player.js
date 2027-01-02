@@ -114,7 +114,9 @@ export function startPlayer({ root, connect }) {
     if (practice && (!o || practice.reading)) { fuse = null; render(order, coach(practice, mine)); return; }
     if (!o) { fuse = null; render(order, '<small>次の指示を待っている…</small>'); return; }
     fuse = { id: o.id, end: performance.now() + o.left * 1000, total: o.total };
-    render(order, `<small>声に出して読む</small><strong>${esc(o.name)}を<em>${o.verb}</em></strong>${state.solo ? `<button type="button" class="call" data-act="SHOUT" ${o.shouted ? 'disabled' : ''}>${o.shouted ? '叫んだ！' : 'みんなに叫ぶ'}</button>` : ''}<div class="fuse"><i></i></div>`);
+    // 停電のあいだだけ、だれの装置かを教える。名札が読めないので、呼ばれた人だけが手探りすればよい
+    const at = o.at && (o.at === state.me.no ? 'あなた' : state.players.find((p) => p.no === o.at)?.name);
+    render(order, `${at ? `<small class="at" style="--c:${colorOf(o.at)}">${esc(at)}のところ</small>` : '<small>声に出して読む</small>'}<strong>${esc(o.name)}を<em>${o.verb}</em></strong>${state.solo ? `<button type="button" class="call" data-act="SHOUT" ${o.shouted ? 'disabled' : ''}>${o.shouted ? '叫んだ！' : 'みんなに叫ぶ'}</button>` : ''}<div class="fuse"><i></i></div>`);
   }
 
   /** 練習中の、手元の説明。 */
