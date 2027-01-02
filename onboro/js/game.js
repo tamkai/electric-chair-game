@@ -24,9 +24,9 @@ export const TROUBLES = [
   { id: 'swell', name: '海が大荒れ', text: '最初の区間から大波が来る' },
 ];
 export const BREAK = 12; // 点検の長さ。全員が終われば早めに出る
-const DEPART = 1.5, DARK = 7, WAVE = 7, WAVE_AFTER = 2, GAP = 0.8, EVENTS = 14;
+const DEPART = 1.5, DARK = 7, FLICKER = 2, GRACE = 3, WAVE = 7, WAVE_AFTER = 2, GAP = 0.8, EVENTS = 14;
 /** 浸水の増え方。100で沈む。指示の1件ごとの重さは人数で割る。 */
-export const COST = { miss: 17, done: 3, leak: 1.6, big: 2.8, wave: 20, sealed: 1 };
+export const COST = { miss: 17, done: 3, leak: 1.6, big: 2.8, wave: 20, sealed: 1, wrong: 4 };
 const RISE = 1.15, BOOST = 5; // 浮上の速さ（1秒ごと、指示の成功ごと）
 
 const clean = (text, max) => (typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -126,9 +126,9 @@ function enterZone(room, here) {
   const old = game.crew;
   game.crew = Object.fromEntries(ids.map((id, i) => [id, {
     controls: hands[i], order: null, gap: between(0, 1.5), leak: null, tilt: 0, checked: [],
-    stats: old[id]?.stats ?? { ops: 0, calls: 0, left: 0, held: 0, wet: 0, lost: 0 },
+    stats: old[id]?.stats ?? { ops: 0, calls: 0, left: 0, held: 0, wet: 0, lost: 0, wrong: 0 },
   }]));
-  Object.assign(game, { progress: 0, wave: null, breakLeft: BREAK, next: { leak: 7, wave: waves ? waves * 0.7 : Infinity, big: zone.big ?? Infinity, blackout: dark ? between(9, 15) : Infinity, swap: room.level > 1 ? between(7, 12) : Infinity }, blackout: 0 });
+  Object.assign(game, { progress: 0, wave: null, breakLeft: BREAK, next: { leak: 7, wave: waves ? waves * 0.7 : Infinity, big: zone.big ?? Infinity, blackout: dark ? between(9, 15) : Infinity, swap: room.level > 1 ? between(7, 12) : Infinity }, blackout: 0, flicker: 0 });
   room.phase = 'BREAK';
 }
 
@@ -170,6 +170,19 @@ function depart({ game }, here) {
 
 const tapsFor = (game) => (game.trouble === 'puff' ? 12 : PUMP_TAPS);
 
+/**
+ * 指示の出ていない装置を動かしたら、少しだけ浸水する。だれも叫ばずに全部さわり続けるのが、いちばん強くならないように。
+ * 終わったばかりの装置の押しすぎ、手探りの停電中、手がふさがる穴と大波のあいだは数えない。
+ */
+function wrong(room, who, crew, control) {
+  const { game } = room, t = game.seconds;
+  if (game.practice || game.blackout > 0 || t < (game.litAt ?? -9) + 1 || game.wave || crew.leak || t < (control.usedAt ?? -GRACE) + GRACE) return false;
+  control.usedAt = t;
+  game.water += COST.wrong / Math.max(2, Object.keys(game.crew).length);
+  crew.stats.wrong = (crew.stats.wrong ?? 0) + 1;
+  return note(game, 'wrong', { no: noOf(room, who), control: control.id });
+}
+
 function operate(room, who, crew, { id, value }) {
   const control = crew.controls.find((c) => c.id === id);
   if (!control) return false;
@@ -181,7 +194,8 @@ function operate(room, who, crew, { id, value }) {
   const { practice } = room.game;
   if (practice?.step === 0 && !practice.done.includes(who)) { practice.done.push(who); return true; }
   const [reader, order] = Object.entries(room.game.crew).map(([rid, c]) => [rid, c.order]).find(([, o]) => o?.control === id) ?? [];
-  if (!order || (control.kind === 'pump' && ++order.taps < tapsFor(room.game)) || (!once && order.to !== value)) return false;
+  if (!order) return wrong(room, who, crew, control);
+  if ((control.kind === 'pump' && ++order.taps < tapsFor(room.game)) || (!once && order.to !== value)) return false;
   finish(room, reader, true);
   return true;
 }
@@ -217,7 +231,7 @@ export function step(room, dt, here) {
   const seq = game.seq, before = Object.values(game.crew).map((c) => c.order?.id).join(), n = Object.keys(game.crew).length;
   game.seconds += dt;
   game.progress += RISE * dt;
-  if (game.blackout > 0 && (game.blackout -= dt) <= 0) note(game, 'light');
+  if (game.blackout > 0 && (game.blackout -= dt) <= 0) { game.litAt = game.seconds; note(game, 'light'); }
   leaks(room, dt, here);
   if (game.wave) wave(room, dt, here);
   else { orders(room, dt, here); hazards(room, dt, here, n); }
@@ -266,7 +280,8 @@ function orderFor(room, owner, control) {
 }
 
 function finish(room, reader, ok) {
-  const { game } = room, c = game.crew[reader], { order } = c, n = Math.max(2, Object.keys(game.crew).length), owner = game.crew[order.owner];
+  const { game } = room, c = game.crew[reader], { order } = c, n = Math.max(2, Object.keys(game.crew).length), owner = game.crew[order.owner], control = owner.controls.find((k) => k.id === order.control);
+  control.usedAt = game.seconds;
   if (ok) {
     game.water = Math.max(0, game.water - COST.done / n);
     game.progress += BOOST / n;
@@ -289,6 +304,7 @@ function finish(room, reader, ok) {
 function hazards(room, dt, here, n) {
   const { game } = room, zone = ZONES[game.zone], dry = Object.keys(game.crew).filter((id) => here.includes(id) && !game.crew[id].leak);
   for (const key of Object.keys(game.next)) if (game.next[key] !== null) game.next[key] -= dt;
+  if (game.flicker > 0) { if ((game.flicker -= dt) <= 0) { game.blackout = DARK; note(game, 'dark'); } return; }
   if (game.next.big <= 0 && dry.length) { game.next.big = 28; spring(room, pick(dry), 4); return; }
   if (game.next.wave <= 0) {
     game.next.wave = zone.wave ?? 24;
@@ -300,8 +316,8 @@ function hazards(room, dt, here, n) {
   }
   if (game.next.blackout <= 0) {
     game.next.blackout = game.trouble === 'lights' ? 15 : 26;
-    game.blackout = DARK;
-    note(game, 'dark');
+    game.flicker = FLICKER; // 前ぶれ。手元の名札を見直す時間
+    note(game, 'flicker');
     return;
   }
   if (game.next.swap <= 0) { game.next.swap = 16; swap(room, here); }
@@ -438,6 +454,7 @@ const TITLES = [
   ['left', '放置王', (v) => `担当の指示を${v}回ほったらかし`, 2],
   ['held', '人間ばんそうこう', (v) => `穴を${Math.round(v)}秒押さえた`, 3],
   ['wet', 'ずぶぬれ係', (v) => `大波を${v}回かぶった`, 1],
+  ['wrong', 'いじりたがり', (v) => `たのまれていない装置を${v}回さわった`, 3],
   ['ops', '腕利き機関士', (v) => `装置を${v}回さばいた`, 1],
   ['calls', '叫び隊長', (v) => `${v}回の指示を届けた`, 1],
 ];
@@ -457,7 +474,7 @@ function end(room, won) {
   };
   room.phase = 'RESULT';
   game.wave = null;
-  game.blackout = 0;
+  game.blackout = game.flicker = 0;
   note(game, won ? 'win' : 'sink');
   return true;
 }
@@ -483,7 +500,7 @@ export function viewFor(room, who, { here }) {
     me: me ? { no: me.no, name: me.name, aboard: !!crew } : null,
     game: game && {
       zone: game.zone, progress: Math.min(100, game.progress), water: game.water, depth: depthOf(game), breakLeft: Math.max(0, game.breakLeft),
-      events: game.events, result: game.result, trouble: game.trouble ?? null, dark: game.blackout > 0, combo: game.combo ?? 0,
+      events: game.events, result: game.result, trouble: game.trouble ?? null, dark: game.blackout > 0, flicker: game.flicker > 0, combo: game.combo ?? 0,
       practice: game.practice && { step: game.practice.step, reading: game.practice.wait > 0, left: Object.keys(game.crew).filter((id) => here.includes(id) && !game.practice.done.includes(id)).map((id) => noOf(room, id)) },
       wave: w && { left: Math.max(0, w.left), total: w.total ?? WAVE, lookout: noOf(room, w.lookout), dir: w.after || w.lookout === who || w.shouted ? w.dir : null, hit: w.after > 0, wet: w.wet.map((id) => noOf(room, id)) },
       // 声（ひとり用だけが使う）

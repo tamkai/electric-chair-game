@@ -43,12 +43,12 @@ export class Panel {
   /** 点検でさわった装置に印をつける。点検でなければ null。 */
   check(ids) { for (const el of this.el.children) { el.classList.toggle('todo', !!ids && !ids.includes(Number(el.dataset.id))); el.classList.toggle('checked', !!ids?.includes(Number(el.dataset.id))); } }
 
-  glow(id) {
+  glow(id, name = 'nice') {
     const el = this.find(id);
     if (!el) return;
-    el.classList.remove('nice');
+    el.classList.remove('nice', 'oops');
     void el.offsetWidth;
-    el.classList.add('nice');
+    el.classList.add(name);
   }
 
   make(c, trouble) {
@@ -77,6 +77,7 @@ export class Panel {
       el.setPointerCapture(e.pointerId);
       start = { id: e.pointerId, y: e.clientY, angle: angle(e), sum: 0, notch: 0, from: c.value };
       el.classList.add('held');
+      if (!this.el.querySelector('.lit')) el.classList.add('lit'); // 停電中に照らされるのは、先にさわった1つだけ
       if (c.kind === 'switch') { play('click'); buzz(15); commit(1 - c.value); }
       if (c.kind === 'pump') { play('thump'); buzz(15); move.style.transform = 'translateY(26px)'; this.send('SET', { id: c.id, value: 1 }); }
       if (c.kind === 'lever' && levelAt(e) !== c.value) { play('tick'); c.value = levelAt(e); show(); }
@@ -102,7 +103,7 @@ export class Panel {
       if (start?.id !== e.pointerId) return;
       const { from } = start;
       start = null;
-      el.classList.remove('held');
+      el.classList.remove('held', 'lit');
       // 途中の段で決まらないよう、レバーは指を離したときに知らせる
       if (c.kind === 'lever' && c.value !== from) { play('click'); commit(c.value); }
       show();

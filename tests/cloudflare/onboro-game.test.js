@@ -283,3 +283,46 @@ test('続けて伝わるとコンボが伸び、放置すると途切れる。�
   go(400);
   assert.equal(room.game.result.combo, 4);
 });
+
+test('たのまれていない装置を動かすと少し浸水する。続けて押しても1回、終わった直後や停電、大波、穴のあいだは数えない', () => {
+  const ship = sail(4), { game, send, go } = ship, crew = game.crew['P-1'];
+  const idle = () => crew.controls.find((c) => !Object.values(game.crew).some((x) => x.order?.control === c.id));
+  const touch = () => { const c = idle(), before = game.water; c.usedAt = -9; send('P-1', 'SET', { id: c.id, value: 1 }); return game.water - before; };
+  for (const c of Object.values(game.crew)) c.gap = 1e9;
+  assert.equal(touch(), COST.wrong / 4);
+  const { water } = game;
+  for (let i = 0; i < 5; i++) send('P-1', 'SET', { id: idle().id, value: 1 });
+  assert.equal(game.water, water);
+  assert.equal(game.events.at(-1).type, 'wrong');
+  for (const [key, value] of [['blackout', 1], ['wave', { left: 5 }]]) { game[key] = value; assert.equal(touch(), 0, key); game[key] = null; }
+  crew.leak = { holes: [[0, 0]], held: 0 };
+  assert.equal(touch(), 0);
+  crew.leak = null;
+  const other = Object.values(game.crew)[1];
+  other.gap = 0;
+  go(0.2);
+  const o = doIt(ship, 'P-2'), after = game.water;
+  send(o.owner, 'SET', { id: o.control, value: 1 });
+  assert.equal(game.water, after);
+});
+
+test('だれも叫ばずに全部さわり続けても、海面には出られない', () => {
+  const { room, ids, send, game } = sail(3);
+  Object.assign(game.next, { leak: 1e9, wave: 1e9, big: 1e9 });
+  for (let i = 0; i < 6000 && room.phase !== 'RESULT'; i++) {
+    step(room, 0.1, ids);
+    if (room.phase !== 'PLAY' || i % 15) continue; // 1.5秒に1つ、端から順に
+    for (const id of ids) { const { controls } = game.crew[id], c = controls[(i / 15) % controls.length]; for (let k = 0; k < PUMP_TAPS; k++) send(id, 'SET', { id: c.id, value: c.kind === 'lever' ? c.value % 3 + 1 : 1 - c.value }); }
+  }
+  assert.equal(game.result?.won, false);
+});
+
+test('停電の前に、2秒のちらつきがある', () => {
+  const { room, ids, game, go } = sail();
+  game.next.blackout = 0;
+  go(0.1);
+  const view = () => viewFor(room, 'P-1', { here: ids }).game;
+  assert.deepEqual([view().flicker, view().dark], [true, false]);
+  go(2.1);
+  assert.deepEqual([view().flicker, view().dark], [false, true]);
+});

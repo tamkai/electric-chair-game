@@ -55,6 +55,8 @@ export function startPlayer({ root, connect }) {
     if (e.type === 'seal' && mine) { play('seal'); blink('good', 'ふさがった！'); }
     if (e.type === 'ready' && mine) { play('good'); vibrate(60); blink('good', 'ヨシ！'); }
     if (e.type === 'dark') { vibrate([60, 40, 60]); play('dark'); blink('bad', '停電！'); }
+    if (e.type === 'flicker') { vibrate([30, 250, 30, 250, 30]); play('flicker'); }
+    if (e.type === 'wrong' && mine) { devices.glow(e.control, 'oops'); vibrate(90); play('wrong'); blink('bad', 'それじゃない！'); }
     if (e.type === 'light') play('good');
     if (e.type === 'swap' && mine) { vibrate([40, 30, 40]); play('swap'); blink('bad', '名札が入れ替わった！'); }
     if (e.type === 'lesson') play('good');
@@ -81,6 +83,7 @@ export function startPlayer({ root, connect }) {
     bilge.style.height = `${live ? Math.min(100, game.water) : 0}%`;
     order.hidden = desk.hidden = !live;
     root.toggleAttribute('data-dark', !!live && game.dark);
+    root.toggleAttribute('data-flicker', !!live && game.flicker);
     panel.hidden = !!live;
     if (!live) { holes.set(null); renderForm(panel, waiting()); return; }
     devices.set(`${state.voyage}:${game.zone}`, game.mine.controls, game.trouble);
@@ -97,7 +100,7 @@ export function startPlayer({ root, connect }) {
     render(order, `<small>第${zone + 1}区間　${z.name}</small><strong>${left ? '名前を叫んで<em>全部さわる！</em>' : '点検<em>ヨシ！</em>'}</strong><small>${z.news}</small>${t ? `<small class="trouble">${t.name}　${t.text}</small>` : ''}<div class="fuse"><i></i></div>`);
   }
 
-  function drawOrder({ wave: w, mine, practice }) {
+  function drawOrder({ wave: w, mine, practice, flicker }) {
     order.className = `order ${w ? 'wave' : ''} ${w?.dir && !w.hit ? 'known' : ''} ${mine.order?.shouted ? 'shouted' : ''}`;
     if (w) {
       fuse = w.hit ? null : { id: 'wave', end: performance.now() + w.left * 1000, total: w.total };
@@ -112,11 +115,12 @@ export function startPlayer({ root, connect }) {
     pressed = 0;
     const o = mine.order;
     if (practice && (!o || practice.reading)) { fuse = null; render(order, coach(practice, mine)); return; }
-    if (!o) { fuse = null; render(order, '<small>次の指示を待っている…</small>'); return; }
+    const warn = '<small class="at" style="--c:#ffc53d">停電しそう！ 名札を見ておく</small>';
+    if (!o) { fuse = null; render(order, flicker ? warn : '<small>次の指示を待っている…</small>'); return; }
     fuse = { id: o.id, end: performance.now() + o.left * 1000, total: o.total };
     // 停電のあいだだけ、だれの装置かを教える。名札が読めないので、呼ばれた人だけが手探りすればよい
     const at = o.at && (o.at === state.me.no ? 'あなた' : state.players.find((p) => p.no === o.at)?.name);
-    render(order, `${at ? `<small class="at" style="--c:${colorOf(o.at)}">${esc(at)}のところ</small>` : '<small>声に出して読む</small>'}<strong>${esc(o.name)}を<em>${o.verb}</em></strong>${state.solo ? `<button type="button" class="call" data-act="SHOUT" ${o.shouted ? 'disabled' : ''}>${o.shouted ? '叫んだ！' : 'みんなに叫ぶ'}</button>` : ''}<div class="fuse"><i></i></div>`);
+    render(order, `${at ? `<small class="at" style="--c:${colorOf(o.at)}">${esc(at)}のところ</small>` : flicker ? warn : '<small>声に出して読む</small>'}<strong>${esc(o.name)}を<em>${o.verb}</em></strong>${state.solo ? `<button type="button" class="call" data-act="SHOUT" ${o.shouted ? 'disabled' : ''}>${o.shouted ? '叫んだ！' : 'みんなに叫ぶ'}</button>` : ''}<div class="fuse"><i></i></div>`);
   }
 
   /** 練習中の、手元の説明。 */

@@ -40,6 +40,8 @@ export function startHost({ root, connect, url = null }) {
   function happen(e) {
     if (e.type === 'ready') play('done');
     if (e.type === 'dark') { play('dark'); sub.bump(1.5); callout('停電！', 'bad'); }
+    if (e.type === 'flicker') play('flicker');
+    if (e.type === 'wrong') { play('wrong'); sub.bump(0.5); if (!banner.classList.contains('on') || banner.classList.contains('oops')) shout('bad oops', `${esc(who(e.no)?.name ?? '')}、それじゃない！`, 'だれもたのんでいない装置で、少し浸水', 1600); }
     if (e.type === 'light') play('zone');
     if (e.type === 'swap') { play('swap'); shout('bad', '名札が入れ替わった！', `${tag(e.no)}の装置、どれがどれ？`); }
     if (e.type === 'bighole') cutin(e.no, 'a', 2, '大穴だ！');
@@ -125,6 +127,7 @@ export function startHost({ root, connect, url = null }) {
     root.toggleAttribute('data-danger', wet);
     root.toggleAttribute('data-climax', live && !game.practice && (game.water >= 80 || game.depth <= 300));
     root.toggleAttribute('data-dark', live && game.dark);
+    root.toggleAttribute('data-flicker', live && game.flicker);
     root.dataset.level = game?.practice ? 0 : state.level;
     if (!live || !game.combo && !combo.classList.contains('crash')) combo.className = 'combo';
     score(phase, game);
