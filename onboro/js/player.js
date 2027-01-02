@@ -122,7 +122,7 @@ export function startPlayer({ root, connect }) {
     const closed = state.host_client_id === null ? '<p class="notice">大きい画面（親機）が開いていません。</p>' : '';
     if (!me && others >= MAX_PLAYERS) return say('満員です', `乗れるのは${MAX_PLAYERS}人まで。大きい画面で応援してください。`);
     if (!me || editing) {
-      return `${say('名前を書いて乗り組む', 'スマホは縦に持つ。音を出すと、もっと楽しい。')}
+      return `${say('名前を書いて乗り組む', 'スマホは縦に持ち、画面の自動回転はオフに。音を出すと、もっと楽しい。')}
         <form><input name="name" maxlength="${MAX_NAME}" required autocomplete="nickname" aria-label="名前" value="${esc(me?.name ?? savedName())}">${button('join', '乗り組む').replace('type="button"', 'type="submit"')}</form>${closed}`;
     }
     if (phase === 'LOBBY') return `${say(`${esc(me.name)}、乗船！`, 'キャラを選んで、出航を待つ。')}${cast()}${try_it()}<div class="row">${button('edit', '名前を変える', 'link')}${soundButton()}</div>${closed}`;
@@ -142,7 +142,7 @@ export function startPlayer({ root, connect }) {
     return `<button type="button" data-pick="${no}" aria-pressed="${mine}" style="--c:${colorOf(no)}" ${by && !mine ? 'disabled' : ''}><i style="background-image:url(${crewImage(no)})"></i><span>${by && !mine ? esc(by.name) : name}</span></button>`;
   }).join('')}</div>`;
 
-  const try_it = () => `<div class="level" data-dir="${tilt.dir}"><i></i><span>${tilt.works ? 'スマホを左右に傾けてみる' : '傾きが使えない端末では、大波のときにボタンが出る'}</span></div>`;
+  const try_it = () => `<div class="level" data-dir="${tilt.dir}"><i></i><span>${tilt.works ? '縦に持ち、左右に傾けてみる。画面が回る人は、自動回転をオフに' : '傾きが使えない端末では、大波のときにボタンが出る'}</span></div>`;
 
   let cheered = 0;
   function cheer(b) {

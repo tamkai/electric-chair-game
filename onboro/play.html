@@ -14,6 +14,7 @@
     <div class="offline" id="offline" role="status" hidden>接続が切れました。つなぎ直しています…</div>
     <main class="play" id="play"></main>
     <script type="module">
+        import { keepAwake } from '../js/awake.js';
         import { startPlayer } from '../js/player.js';
         import { RoomConnection, myId, roomIdFromPath } from '../static/framework/kit/room.js';
         const roomId = roomIdFromPath();
@@ -21,6 +22,7 @@
             root: document.getElementById('play'),
             connect: (on) => new RoomConnection(roomId, myId(), { ...on, onStatus: (ok) => { document.getElementById('offline').hidden = ok; } }),
         });
+        keepAwake();
     </script>
 </body>
 </html>
