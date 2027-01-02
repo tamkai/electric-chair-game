@@ -2,7 +2,7 @@
 import { saveName, savedName } from '../static/framework/kit/room.js';
 import { esc, render, renderForm } from '../static/framework/kit/ui.js';
 import { Holes, Panel } from './controls.js';
-import { MAX_NAME, MAX_PLAYERS, ZONES } from './game.js';
+import { BREAK, MAX_NAME, MAX_PLAYERS, TROUBLES, ZONES } from './game.js';
 import { load, play, soundButton, toggleSound } from './sound.js';
 import { CHARACTERS, colorOf, crewImage } from './sub.js';
 import { Tilt } from './tilt.js';
@@ -53,6 +53,10 @@ export function startPlayer({ root, connect }) {
     if (e.type === 'miss' && (mine || read)) { vibrate(200); blink('bad', mine ? `${e.name}は、あなたの担当！` : '間に合わなかった…'); }
     if (['leak', 'bighole'].includes(e.type) && mine) { vibrate([120, 60, 120]); play('leak'); }
     if (e.type === 'seal' && mine) { play('seal'); blink('good', 'ふさがった！'); }
+    if (e.type === 'ready' && mine) { play('good'); vibrate(60); blink('good', 'ヨシ！'); }
+    if (e.type === 'dark') { vibrate([60, 40, 60]); play('dark'); blink('bad', '停電！'); }
+    if (e.type === 'light') play('good');
+    if (e.type === 'swap' && mine) { vibrate([40, 30, 40]); play('swap'); blink('bad', '名札が入れ替わった！'); }
     if (e.type === 'lesson') play('good');
     if (e.type === 'win') vibrate([0, 1400, 500]); // ためのあと、海面を突き破るときに震える
     if (e.type === 'alarm') vibrate([80, 60, 80]);
@@ -71,16 +75,26 @@ export function startPlayer({ root, connect }) {
 
   function draw() {
     if (!state) return;
-    const { me, game, phase } = state, live = phase === 'PLAY' && me?.aboard && game.mine;
+    const { me, game, phase } = state, check = phase === 'BREAK', live = (check || phase === 'PLAY') && me?.aboard && game.mine;
     root.toggleAttribute('data-live', !!live);
     root.style.setProperty('--c', me ? colorOf(me.no) : '');
     bilge.style.height = `${live ? Math.min(100, game.water) : 0}%`;
     order.hidden = desk.hidden = !live;
+    root.toggleAttribute('data-dark', !!live && game.dark);
     panel.hidden = !!live;
     if (!live) { holes.set(null); renderForm(panel, waiting()); return; }
-    devices.set(`${state.voyage}:${game.zone}`, game.mine.controls);
+    devices.set(`${state.voyage}:${game.zone}`, game.mine.controls, game.trouble);
+    devices.check(check ? game.mine.checked : null);
     holes.set(game.mine.leak);
-    drawOrder(game);
+    if (check) drawCheck(game); else drawOrder(game);
+  }
+
+  /** 出航前の点検。区間の説明と今日の故障も、手元だけで分かるようにする。 */
+  function drawCheck({ zone, mine, breakLeft, trouble }) {
+    const z = ZONES[zone], left = mine.controls.length - mine.checked.length, t = TROUBLES.find((x) => x.id === trouble);
+    order.className = 'order check';
+    fuse = { id: 'break', end: performance.now() + breakLeft * 1000, total: BREAK };
+    render(order, `<small>第${zone + 1}区間　${z.name}</small><strong>${left ? '名前を叫んで<em>全部さわる！</em>' : '点検<em>ヨシ！</em>'}</strong><small>${z.news}</small>${t ? `<small class="trouble">${t.name}　${t.text}</small>` : ''}<div class="fuse"><i></i></div>`);
   }
 
   function drawOrder({ wave: w, mine, practice }) {
@@ -126,7 +140,6 @@ export function startPlayer({ root, connect }) {
         <form><input name="name" maxlength="${MAX_NAME}" required autocomplete="nickname" aria-label="名前" value="${esc(me?.name ?? savedName())}">${button('join', '乗り組む').replace('type="button"', 'type="submit"')}</form>${closed}`;
     }
     if (phase === 'LOBBY') return `${say(`${esc(me.name)}、乗船！`, 'キャラを選んで、出航を待つ。')}${cast()}${try_it()}<div class="row">${button('edit', '名前を変える', 'link')}${soundButton()}</div>${closed}`;
-    if (phase === 'BREAK' && me.aboard) { const z = ZONES[game.zone]; return `${say(z.name, z.tip)}<p>${z.news}</p>`; }
     if (phase === 'RESULT' && me.aboard) {
       const r = game.result, t = r.titles.find((x) => x.no === me.no);
       const medal = t ? `<div class="medal"><small>あなたは</small><strong>${t.title}</strong><span>${t.text}</span></div>` : '', again = `${medal}${button('START', 'すぐもう一回')}${closed}`;

@@ -94,6 +94,9 @@ const SYNTH = {
   click() { tone(900, { to: 300, length: 0.05, type: 'square', gain: 0.07 }); },
   thump() { tone(180, { to: 70, length: 0.12, gain: 0.3 }); },
   tick() { tone(1300, { length: 0.03, type: 'square', gain: 0.04 }); },
+  dark() { tone(420, { to: 48, length: 0.9, type: 'sawtooth', gain: 0.14 }); },
+  swap() { notes([660, 440, 660, 440], 0.07, { length: 0.08, type: 'square', gain: 0.07 }); },
+  combo() { notes([784, 988, 1175, 1568], 0.06, { length: 0.22, gain: 0.2 }); },
   good() { notes([988, 1319], 0.07, { length: 0.14, gain: 0.18 }); },
 };
 

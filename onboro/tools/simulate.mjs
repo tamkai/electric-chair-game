@@ -1,11 +1,12 @@
 /** 難しさの試算。担当に伝わって操作が済むまでの秒数がばらつく、と仮定した乗組員で何度も航海する。
+ *  停電と名札の入れ替わりのあとは、伝わるのが少し遅れるとみなす。
  *  node onboro/tools/simulate.mjs */
 import { LEVELS, handle, newRoom, step } from '../js/game.js';
 
 const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
 
 function voyage(n, level, skill) {
-  const room = newRoom(), ids = Array.from({ length: n }, (_, i) => `P-${i}`), at = new Map();
+  const room = newRoom(), ids = Array.from({ length: n }, (_, i) => `P-${i}`), at = new Map(), mixed = new Map(), seen = new Set(); // mixed: 名札が入れ替わった時刻
   const send = (id, type, data = {}) => handle(room, id, type, data, { host: false, here: ids });
   ids.forEach((id) => send(id, 'JOIN', { name: id }));
   room.level = level;
@@ -15,10 +16,12 @@ function voyage(n, level, skill) {
     step(room, 0.1, ids);
     if (room.phase !== 'PLAY') continue;
     const { game } = room;
+    const swapped = game.events.findLast((e) => e.type === 'swap');
+    if (swapped && !seen.has(swapped.seq)) { seen.add(swapped.seq); mixed.set(ids[swapped.no - 1], game.seconds); }
     for (const id of ids) {
       const c = game.crew[id], o = c.order;
       if (c.leak && due(`l${c.leak.id}`, () => skill.leak * (c.leak.big ? 2.5 : 1))) send(id, 'HOLD', { count: c.leak.holes.length });
-      if (o && !game.wave && due(`o${o.id}`, () => Math.exp(Math.log(skill.order) + 0.45 * gauss()) + (game.crew[o.owner].leak ? 2 : 0))) for (let i = 0; i < 8 && c.order === o; i++) send(o.owner, 'SET', { id: o.control, value: o.to });
+      if (o && !game.wave && due(`o${o.id}`, () => Math.exp(Math.log(skill.order) + 0.45 * gauss()) + (game.crew[o.owner].leak ? 2 : 0) + (game.blackout > 0 ? 2 : 0) + (game.seconds - (mixed.get(o.owner) ?? -99) < 8 ? 1.5 : 0))) for (let i = 0; i < 12 && c.order === o; i++) send(o.owner, 'SET', { id: o.control, value: o.to });
       if (game.wave && !game.wave.after && due(`w${game.next.wave}${game.zone}${id}`, () => 2)) send(id, 'TILT', { dir: at.get(`t${game.seq}${id}`) ?? (at.set(`t${game.seq}${id}`, Math.random() < skill.wave ? game.wave.dir : 0), at.get(`t${game.seq}${id}`)) });
     }
   }

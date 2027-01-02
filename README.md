@@ -190,6 +190,7 @@
 | `player.js` / `controls.js` / `tilt.js` | スマホの画面 / 装置と穴の操作 / 傾き |
 | `solo.js` / `cpu.js` / `local-room.js` | ひとり用の画面 / CPUの乗組員 / 通信なしの部屋 |
 | `sound.js` | 音。`sounds/sounds.json` にある mp3 を使い、読めなければ合成した仮の音 |
+| `awake.js` / `log.js` | 画面を暗くしない / 親機に残すチームの記録 |
 
 絵は `onboro/img/`。元絵から作り直すときは `python3 onboro/tools/prepare_art.py <元絵のフォルダ>`。
 

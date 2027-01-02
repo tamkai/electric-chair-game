@@ -17,8 +17,12 @@ export function addCrew(local, say) {
 
   local.onTick = (dt) => {
     const { game, phase } = local.room;
-    if (phase !== 'PLAY') { plans.clear(); return; }
+    if (phase !== 'PLAY' && phase !== 'BREAK') { plans.clear(); return; }
     for (const plan of plans.values()) if (plan.left > 0 && (plan.left -= dt) <= 0) plan.run();
+    if (phase === 'BREAK') {
+      for (const id of ids) for (const c of game.crew[id]?.controls ?? []) soon(`check${game.zone}:${c.id}`, between(1, 5), () => local.act(id, 'SET', { id: c.id, value: c.kind === 'lever' ? c.value % 3 + 1 : 1 - c.value }));
+      return;
+    }
     for (const id of ids) {
       const c = game.crew[id];
       if (!c) continue;
@@ -39,7 +43,7 @@ export function addCrew(local, say) {
       if (!o?.shouted || !ids.includes(o.owner)) continue;
       const busy = !!game.crew[o.owner]?.leak, human = !ids.includes(reader);
       if (human) soon(`reply${o.id}`, 0.4, () => say(no(o.owner), pick(busy ? BUSY : REPLY), 'reply'));
-      soon(`do${o.id}`, between(1.2, 3) + (busy ? 3 : 0), () => { for (let i = 0; i < (o.kind === 'pump' ? 8 : 1); i++) local.act(o.owner, 'SET', { id: o.control, value: o.to }); });
+      soon(`do${o.id}`, between(1.2, 3) + (busy ? 3 : 0), () => { for (let i = 0; i < (o.kind === 'pump' ? 12 : 1); i++) local.act(o.owner, 'SET', { id: o.control, value: o.to }); });
     }
   };
 }

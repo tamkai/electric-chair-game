@@ -20,40 +20,56 @@ export class Panel {
   }
 
   /** 区間が変わったときだけ作り直す。操作の途中で消えないように。 */
-  set(key, controls) {
-    if (key === this.key) return;
+  set(key, controls, trouble) {
+    if (key === this.key) { this.rename(controls); return; }
     this.key = key;
     this.el.dataset.count = controls.length;
-    this.el.replaceChildren(...controls.map((c) => this.make({ ...c })));
+    this.el.replaceChildren(...controls.map((c) => this.make({ ...c }, trouble)));
   }
 
+  /** 名札だけが変わったとき。 */
+  rename(controls) {
+    for (const c of controls) {
+      const plate = this.find(c.id)?.querySelector('.plate');
+      if (!plate || plate.textContent === c.name) continue;
+      plate.textContent = c.name;
+      plate.animate?.([{ translate: '0 -60px', rotate: '-30deg' }, { translate: '0 0', rotate: '0deg' }], { duration: 450, easing: 'cubic-bezier(.2, 1.6, .4, 1)' });
+    }
+  }
+
+  find(id) { return this.el.querySelector(`[data-id="${id}"]`); }
+
+  /** 点検でさわった装置に印をつける。点検でなければ null。 */
+  check(ids) { for (const el of this.el.children) { el.classList.toggle('todo', !!ids && !ids.includes(Number(el.dataset.id))); el.classList.toggle('checked', !!ids?.includes(Number(el.dataset.id))); } }
+
   glow(id) {
-    const el = this.el.querySelector(`[data-id="${id}"]`);
+    const el = this.find(id);
     if (!el) return;
     el.classList.remove('nice');
     void el.offsetWidth;
     el.classList.add('nice');
   }
 
-  make(c) {
+  make(c, trouble) {
+    const flip = trouble === 'flip' && c.kind === 'lever', TURN = trouble === 'rust' ? 600 : 300;
     const el = document.createElement('button');
     el.type = 'button';
     el.className = `device ${c.kind}`;
     el.dataset.id = c.id;
-    el.innerHTML = `<span class="plate">${esc(c.name)}</span>${ART[c.kind]}<span class="state"></span>`;
+    el.innerHTML = `<span class="plate">${esc(c.name)}</span>${flip ? ART.lever.replace('>3<', '>x<').replace('>1<', '>3<').replace('>x<', '>1<') : ART[c.kind]}<span class="state"></span>`;
     const move = el.querySelector('.move'), label = el.querySelector('.state');
     let start = null;
     const show = () => {
       label.textContent = Array.isArray(STATE[c.kind]) || c.kind === 'lever' ? STATE[c.kind][c.value] : STATE[c.kind];
       el.dataset.value = c.value;
       if (c.kind === 'switch') move.style.transform = c.value ? '' : 'translateY(120px) scaleY(-1)';
-      if (c.kind === 'lever') move.style.transform = `translateY(${[99, 60, 21][c.value - 1]}px)`;
+      if (c.kind === 'lever') move.style.transform = `translateY(${[99, 60, 21][(flip ? 4 - c.value : c.value) - 1]}px)`;
       if (c.kind === 'valve') move.style.transform = '';
       if (c.kind === 'pump' || c.kind === 'rope') move.style.transform = '';
     };
     const commit = (value) => { c.value = value; show(); this.send('SET', { id: c.id, value }); };
     const angle = (e) => { const r = el.querySelector('svg').getBoundingClientRect(); return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI; };
-    const levelAt = (e) => { const r = el.querySelector('svg').getBoundingClientRect(); return Math.max(1, Math.min(3, 3 - Math.floor((e.clientY - r.top) / (r.height / 3)))); };
+    const levelAt = (e) => { const r = el.querySelector('svg').getBoundingClientRect(); const v = Math.max(1, Math.min(3, 3 - Math.floor((e.clientY - r.top) / (r.height / 3)))); return flip ? 4 - v : v; };
 
     el.addEventListener('pointerdown', (e) => {
       if (start) return;
@@ -78,7 +94,7 @@ export class Panel {
         start.sum += turn;
         move.style.transform = `rotate(${start.sum}deg)`;
         if (Math.floor(Math.abs(start.sum) / 45) > start.notch) { start.notch++; play('tick'); buzz(8); }
-        if (Math.abs(start.sum) >= 300) { start.done = true; play('click'); buzz(40); commit(1 - c.value); }
+        if (Math.abs(start.sum) >= TURN) { start.done = true; play('click'); buzz(40); commit(1 - c.value); }
       }
     });
     const up = (e) => {
