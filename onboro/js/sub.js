@@ -21,6 +21,14 @@ const ON_DECK = 0.86;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+/** ランクが上がるほど増える、船のいたみ。w1 は「かなりおんぼろ」から、w2 は「もはや鉄くず」だけ。 */
+const tape = (x, y, r, w = 150) => `<g transform="translate(${x} ${y}) rotate(${r})"><rect x="${-w / 2}" y="-19" width="${w}" height="38" rx="3" class="tape"/><path d="M${-w / 2 + 14} -7H${w / 2 - 20}M${-w / 2 + 24} 7H${w / 2 - 12}" class="crease"/></g>`;
+const plank = (x, y, r, w) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M${-w / 2} -25L${w / 2 - 8} -29L${w / 2} -6L${w / 2 - 12} 25L${-w / 2 + 9} 28L${-w / 2 - 8} 4Z" class="plank"/><path d="M${-w / 2 + 30} -6Q0 -18 ${w / 2 - 34} -5M${-w / 2 + 44} 11Q0 4 ${w / 2 - 50} 12" class="crease"/>${[-1, 1].map((s) => `<circle cx="${s * (w / 2 - 20)}" cy="-10" r="5" class="nail"/><circle cx="${s * (w / 2 - 22)}" cy="12" r="5" class="nail"/>`).join('')}</g>`;
+const rift = (d) => `<path d="${d}" class="rift"/><path d="${d}" class="rift light"/>`;
+const WEAR = `<g class="wear w1">${rift('M560 322l26 24l-14 20l34 26')}${rift('M1010 838l-22 30l26 14l-16 34')}${tape(588, 356, 24)}${tape(588, 356, -38)}${tape(1000, 872, -14, 170)}${tape(206, 560, 78, 120)}</g>
+  <g class="wear w2">${rift('M1180 330l40 30l-20 22l46 20')}${rift('M700 842l30 22l-22 18l38 30')}${plank(420, 352, -16, 250)}${plank(1120, 372, 9, 260)}${plank(760, 868, 5, 300)}${plank(1268, 838, -27, 210)}${plank(820, 236, -8, 220)}${tape(1452, 600, 62, 150)}${tape(1440, 560, -24, 150)}
+    <path d="M196 800q-40 70 6 120t-10 74" class="cord"/><path d="M160 1000l34 -14l28 20l-20 24z" class="plank"/></g>`;
+
 const SCENE = `<svg viewBox="-20 10 1580 1010" role="img" aria-label="潜水艦の中の様子">
   <defs>
     <clipPath id="cabin"><rect x="${CABIN.left}" y="${CABIN.top}" width="${CABIN.right - CABIN.left}" height="${CABIN.bottom - CABIN.top}" rx="${CABIN.round}"/></clipPath>
@@ -30,8 +38,10 @@ const SCENE = `<svg viewBox="-20 10 1580 1010" role="img" aria-label="潜水艦�
   <path class="beam" d="M1500 480L2050 330V800L1500 650Z" fill="url(#beam)"/>
   <g class="deck"></g>
   <image href="${img('sub')}" width="1536" height="1024"/>
+  ${WEAR}
   <g clip-path="url(#cabin)"><g class="crew"></g><path class="flood back" fill="#4aa9b8" opacity=".35"/><path class="flood" fill="url(#water)"/><path class="foam" fill="none" stroke="#fbf6e4" stroke-width="7" stroke-linecap="round" stroke-dasharray="70 9 26 12"/></g>
   <g class="names"></g>
+  <g class="yoshi"></g>
 </svg>`;
 
 const figure = (p, poses) => `<g class="sailor">${poses.map((i) => `<svg class="pose p${i}" x="${-WIDE / 2}" y="${-TALL}" width="${WIDE}" height="${TALL}" viewBox="${288 * (i % 4)} 0 288 444"><image href="${crewImage(p.no, i < 4 ? '' : 'b')}" width="1152" height="444"/></svg>`).join('')}</g>`;
@@ -42,7 +52,7 @@ export class SubView {
     this.el = el;
     el.innerHTML = `<div class="layers">${['deep', 'mid', 'top', 'sky'].map((n) => `<img alt="" src="${img(`sea-${n}`)}">`).join('')}</div><div class="bubbles">${Array.from({ length: 18 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--s:${8 + (i * 7) % 20}px;--d:${6 + (i * 13) % 9}s;--w:${-(i * 1.7)}s"></i>`).join('')}</div><div class="splash"><img alt="" src="${img('splash')}"></div><div class="boat">${SCENE}</div><svg class="tide" viewBox="0 0 1200 200" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34Q50 4 100 30T200 30T300 30T400 30T500 30T600 30T700 30T800 30T900 30T1000 30T1100 30T1200 30V200H0Z"/></svg>`;
     const q = (s) => el.querySelector(s);
-    Object.assign(this, { boat: q('.boat'), crew: q('.crew'), deck: q('.deck'), names: q('.names'), floods: el.querySelectorAll('.flood'), foam: q('.foam'), layers: q('.layers').children });
+    Object.assign(this, { boat: q('.boat'), crew: q('.crew'), deck: q('.deck'), names: q('.names'), yoshi: q('.yoshi'), floods: el.querySelectorAll('.flood'), foam: q('.foam'), layers: q('.layers').children });
     this.water = 0; this.to = 0; this.roll = 0; this.lean = 0; this.kick = 0; this.sailors = new Map(); this.jumps = new Map();
     requestAnimationFrame((t) => this.frame(t));
   }
@@ -59,6 +69,7 @@ export class SubView {
         <g class="gash" transform="translate(0 ${-TALL * this.scale + 8})"><g class="spray" fill="none" stroke="#a8e2e2" stroke-width="12" stroke-linecap="round"><path d="M0 0q-20 70 -84 250M0 0q-6 90 -26 270M0 0q8 90 30 270M0 0q20 70 88 250"/></g><g class="crack">${RIP}</g></g></g>`).join('');
       this.deck.innerHTML = players.map((p, i) => { const at = deckX(i, n); return `<g data-no="${p.no}" data-x="${at}" data-y="${deckY(at) + 24}">${figure(p, [4, 5])}</g>`; }).join('');
       this.names.innerHTML = players.map((p, i) => `<text x="${x(i)}" y="992" text-anchor="middle" style="fill:${colorOf(p.no)};font-size:${Math.min(44, (w - 12) / Math.max(1, [...p.name].length))}px">${esc(p.name)}</text>`).join('');
+      this.yoshi.innerHTML = players.map((p, i) => `<text data-no="${p.no}" x="${x(i)}" y="${i % 2 ? 424 : 462}" text-anchor="middle">ヨシ！</text>`).join('');
       this.sailors = new Map([...this.crew.children].map((g) => [Number(g.dataset.no), g]));
     }
     for (const p of players) {
@@ -66,6 +77,7 @@ export class SubView {
       g?.setAttribute('class', `post ${p.className ?? ''}`);
       g?.setAttribute('data-pose', poseOf(p.className));
     }
+    for (const t of this.yoshi.children) t.classList.toggle('on', players.some((p) => p.no === Number(t.dataset.no) && p.ready));
   }
 
   set({ water, depth, dir = 0 }) {

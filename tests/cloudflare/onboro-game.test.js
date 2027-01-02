@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { COST, MAX_PLAYERS, PUMP_TAPS, ZONES, deal, handle, newRoom, step, viewFor } from '../../onboro/js/game.js';
+import { BREAK, COST, MAX_PLAYERS, PUMP_TAPS, TROUBLES, ZONES, deal, handle, newRoom, step, viewFor } from '../../onboro/js/game.js';
 
 /** 出航して、装置が動き出したところまで進めた船。 */
 function sail(n = 3) {
@@ -190,4 +190,139 @@ test('練習中に担当の人が抜けても、ほかの人の装置に替わ�
   for (const id of rest) { assert.ok(rest.includes(game.crew[id].order.owner)); doIt({ game, send }, id); }
   step(room, 0.1, rest);
   assert.equal(game.practice.step, 2);
+});
+
+/** 出航の直前、点検をしている船。 */
+function dock(level = 0, trips = 0) {
+  const room = newRoom(), ids = ['P-1', 'P-2', 'P-3'];
+  const send = (id, type, data = {}, here = ids) => handle(room, id, type, data, { host: id.startsWith('HOST-'), here });
+  ids.forEach((id) => send(id, 'JOIN', { name: id }));
+  Object.assign(room, { level, trips });
+  send('HOST-1', 'START');
+  const check = (id, here) => { for (const c of room.game.crew[id].controls) send(id, 'SET', { id: c.id, value: 1 }, here); };
+  return { room, ids, send, check, game: room.game };
+}
+
+test('点検で全員が自分の装置を全部さわると、早めに出航する。抜けた人は待たない', () => {
+  const { room, ids, send, check, game } = dock();
+  const [first] = game.crew['P-1'].controls;
+  assert.equal(send('P-2', 'SET', { id: first.id, value: 1 }), false); // ほかの人の装置は点検できない
+  check('P-1');
+  assert.deepEqual(viewFor(room, 'P-1', { here: ids }).players.map((p) => p.ready), [true, false, false]);
+  assert.equal(viewFor(room, 'P-1', { here: ids }).game.mine.checked.length, 3);
+  check('P-2');
+  step(room, 0.1, ids);
+  assert.ok(game.breakLeft > 10);
+  step(room, 0.1, ['P-1', 'P-2']); // まだの P-3 が抜けた
+  assert.ok(game.breakLeft <= 1.5);
+  for (let i = 0; i < 16; i++) step(room, 0.1, ['P-1', 'P-2']);
+  assert.equal(room.phase, 'PLAY');
+  assert.equal(game.crew['P-1'].order?.taps ?? 0, 0);
+});
+
+test('点検しなくても、時間が来れば出航する', () => {
+  const { room, ids } = dock();
+  for (let i = 0; i < BREAK * 10 + 2; i++) step(room, 0.1, ids);
+  assert.equal(room.phase, 'PLAY');
+});
+
+test('故障は「ふつう」の最初の航海だけ出ない。全部出るまで重ならず、対象の装置が必ずある', () => {
+  assert.equal(dock().game.trouble, null);
+  assert.ok(dock(1).game.trouble);
+  const { room, send } = dock(0, 1), drawn = [room.game.trouble];
+  while (drawn.length < TROUBLES.length) { send('HOST-1', 'RESET'); send('HOST-1', 'START'); drawn.push(room.game.trouble); }
+  assert.equal(new Set(drawn).size, TROUBLES.length);
+  for (const { kind } of TROUBLES.filter((t) => t.kind)) for (let i = 0; i < 30; i++) for (const twins of [false, true]) assert.ok(deal(2, 3, twins, kind).flat().some((c) => c.kind === kind));
+});
+
+test('停電は「かなりおんぼろ」から、名札の入れ替わりは「もはや鉄くず」だけ', () => {
+  for (const level of [0, 1, 2]) {
+    const { room, ids, game } = dock(level), types = new Set();
+    room.game.trouble = null;
+    while (room.phase === 'BREAK') step(room, 0.1, ids);
+    for (let i = 0; i < 250; i++) { Object.assign(game, { water: 0, progress: 0 }); Object.assign(game.next, { leak: 1e9, wave: 1e9, big: 1e9 }); step(room, 0.1, ids); game.events.forEach((e) => types.add(e.type)); }
+    assert.deepEqual([types.has('dark'), types.has('light'), types.has('swap')], [level > 0, level > 0, level > 1], `ランク${level}`);
+  }
+});
+
+test('名札は同じ人の中で入れ替わり、指示が出ている装置は変わらない', () => {
+  const { game, go, room, ids } = sail(2);
+  go(2);
+  const names = () => Object.values(game.crew).map((c) => c.controls.map((k) => k.name));
+  const before = names(), { order } = game.crew['P-1'];
+  game.next.swap = 0;
+  go(0.1);
+  const after = names(), { controls } = game.events.find((e) => e.type === 'swap');
+  assert.notDeepEqual(after, before);
+  assert.deepEqual(after.map((l) => [...l].sort()), before.map((l) => [...l].sort()));
+  assert.ok(!controls.includes(order.control));
+  const moved = ids.flatMap((id) => viewFor(room, id, { here: ids }).game.mine.controls).filter((c) => c.moved).map((c) => c.id);
+  assert.deepEqual(moved.sort(), [...controls].sort());
+});
+
+test('だれの装置かは、停電のあいだだけ、読む人にだけ出る', () => {
+  const { room, ids, game, go } = sail();
+  const at = (id) => viewFor(room, id, { here: ids }).game.mine?.order?.at;
+  go(2);
+  assert.equal(at('P-1'), null);
+  game.blackout = 1;
+  assert.equal(at('P-1'), room.players[game.crew['P-1'].order.owner].no);
+  assert.ok(!JSON.stringify(viewFor(room, 'HOST-1', { here: ids })).includes('"at"'));
+  go(1.2);
+  assert.equal(at('P-1') ?? null, null);
+});
+
+test('続けて伝わるとコンボが伸び、放置すると途切れる。最大は成績に残る', () => {
+  const ship = sail(2), { game, go, room } = ship;
+  for (let i = 0; i < 4; i++) { go(2); doIt(ship, 'P-1'); }
+  assert.equal(game.combo, 4);
+  game.crew['P-1'].order = null;
+  go(40);
+  assert.equal(game.combo, 0);
+  assert.equal(game.events.find((e) => e.type === 'miss')?.combo ?? 4, 4);
+  go(400);
+  assert.equal(room.game.result.combo, 4);
+});
+
+test('たのまれていない装置を動かすと少し浸水する。続けて押しても1回、終わった直後や停電、大波、穴のあいだは数えない', () => {
+  const ship = sail(4), { game, send, go } = ship, crew = game.crew['P-1'];
+  const idle = () => crew.controls.find((c) => !Object.values(game.crew).some((x) => x.order?.control === c.id));
+  const touch = () => { const c = idle(), before = game.water; c.usedAt = -9; send('P-1', 'SET', { id: c.id, value: 1 }); return game.water - before; };
+  for (const c of Object.values(game.crew)) c.gap = 1e9;
+  assert.equal(touch(), COST.wrong / 4);
+  const { water } = game;
+  for (let i = 0; i < 5; i++) send('P-1', 'SET', { id: idle().id, value: 1 });
+  assert.equal(game.water, water);
+  assert.equal(game.events.at(-1).type, 'wrong');
+  for (const [key, value] of [['blackout', 1], ['wave', { left: 5 }]]) { game[key] = value; assert.equal(touch(), 0, key); game[key] = null; }
+  crew.leak = { holes: [[0, 0]], held: 0 };
+  assert.equal(touch(), 0);
+  crew.leak = null;
+  const other = Object.values(game.crew)[1];
+  other.gap = 0;
+  go(0.2);
+  const o = doIt(ship, 'P-2'), after = game.water;
+  send(o.owner, 'SET', { id: o.control, value: 1 });
+  assert.equal(game.water, after);
+});
+
+test('だれも叫ばずに全部さわり続けても、海面には出られない', () => {
+  const { room, ids, send, game } = sail(3);
+  Object.assign(game.next, { leak: 1e9, wave: 1e9, big: 1e9 });
+  for (let i = 0; i < 6000 && room.phase !== 'RESULT'; i++) {
+    step(room, 0.1, ids);
+    if (room.phase !== 'PLAY' || i % 15) continue; // 1.5秒に1つ、端から順に
+    for (const id of ids) { const { controls } = game.crew[id], c = controls[(i / 15) % controls.length]; for (let k = 0; k < PUMP_TAPS; k++) send(id, 'SET', { id: c.id, value: c.kind === 'lever' ? c.value % 3 + 1 : 1 - c.value }); }
+  }
+  assert.equal(game.result?.won, false);
+});
+
+test('停電の前に、2秒のちらつきがある', () => {
+  const { room, ids, game, go } = sail();
+  game.next.blackout = 0;
+  go(0.1);
+  const view = () => viewFor(room, 'P-1', { here: ids }).game;
+  assert.deepEqual([view().flicker, view().dark], [true, false]);
+  go(2.1);
+  assert.deepEqual([view().flicker, view().dark], [false, true]);
 });

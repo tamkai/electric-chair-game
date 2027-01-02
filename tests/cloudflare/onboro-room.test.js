@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { devServer } from 'party-box/dev-server';
 
 const server = devServer(8803, 'onboro');
@@ -24,7 +23,8 @@ test('親機とスマホ2台で出航し、サーバーの時計で指示が届�
   }
   host.send('START');
   await host.until((s) => s.phase === 'BREAK');
-  await sleep(5000); // 出航前の説明が出ている時間
+  for (const p of phones) for (const c of p.state.game.mine.controls) p.send('SET', { id: c.id, value: 1 }); // 点検。全員が済むと早めに出航する
+  await host.until((s) => s.players.every((p) => p.ready));
   for (const p of phones) await p.until((s) => s.phase === 'PLAY' && s.game.mine.order);
   const { order } = phones[0].state.game.mine;
   const owner = phones.find((p) => p.state.game.mine.controls.some((c) => c.name === order.name));
